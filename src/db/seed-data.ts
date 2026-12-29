@@ -1,6 +1,7 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { count } from 'drizzle-orm';
+import { count, sql } from 'drizzle-orm';
 import { db } from './index.ts';
 import {
   ffAccounts,
@@ -10,7 +11,11 @@ import {
 } from './schema.ts';
 import type { SiteSettings } from '../types/store.ts';
 
-export const PRIVATE_DOWNLOADS_DIR = path.resolve(process.cwd(), 'storage', 'private_downloads');
+export const STORAGE_ROOT = process.env['VERCEL']
+  ? path.join(os.tmpdir(), 'm1nx-storage')
+  : path.resolve(process.cwd(), 'storage');
+
+export const PRIVATE_DOWNLOADS_DIR = path.join(STORAGE_ROOT, 'private_downloads');
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   siteName: 'M1NX STORE',
@@ -83,12 +88,194 @@ function writeSeedConfigFile(filename: string, content: string): string {
   return filename;
 }
 
+const REQUIRED_TABLES = [
+  'users',
+  'ff_accounts',
+  'seller_requests',
+  'sensitivity_products',
+  'orders',
+  'support_enquiries',
+  'reviews',
+  'site_settings',
+];
+
+async function ensureSchema(): Promise<void> {
+  try {
+    const existing = await db.execute(sql`
+      SELECT table_name FROM information_schema.tables WHERE table_schema = 'public';
+    `);
+    const found = new Set(
+      (existing.rows as Array<{ table_name?: string }>).map((r) => String(r.table_name || ''))
+    );
+    if (REQUIRED_TABLES.every((t) => found.has(t))) {
+      return;
+    }
+  } catch {
+    // Fall through to CREATE TABLE IF NOT EXISTS attempt
+  }
+
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS "users" (
+      "id" serial PRIMARY KEY NOT NULL,
+      "uid" text NOT NULL UNIQUE,
+      "email" text NOT NULL,
+      "name" text DEFAULT '' NOT NULL,
+      "phone" text DEFAULT '' NOT NULL,
+      "role" text DEFAULT 'customer' NOT NULL,
+      "created_at" timestamp DEFAULT now() NOT NULL,
+      "updated_at" timestamp DEFAULT now() NOT NULL
+    );
+  `);
+
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS "ff_accounts" (
+      "id" serial PRIMARY KEY NOT NULL,
+      "slug" text NOT NULL UNIQUE,
+      "title" text NOT NULL,
+      "description" text NOT NULL,
+      "price_inr" integer NOT NULL,
+      "original_price_inr" integer,
+      "images" jsonb DEFAULT '[]'::jsonb NOT NULL,
+      "video_url" text,
+      "account_level" integer DEFAULT 1 NOT NULL,
+      "characters_count" integer DEFAULT 0 NOT NULL,
+      "gun_skins_count" integer DEFAULT 0 NOT NULL,
+      "bundles_count" integer DEFAULT 0 NOT NULL,
+      "rare_items" text DEFAULT '' NOT NULL,
+      "login_method" text DEFAULT 'Google' NOT NULL,
+      "status" text DEFAULT 'Available' NOT NULL,
+      "featured" boolean DEFAULT false NOT NULL,
+      "best_seller" boolean DEFAULT false NOT NULL,
+      "views_count" integer DEFAULT 0 NOT NULL,
+      "created_at" timestamp DEFAULT now() NOT NULL,
+      "updated_at" timestamp DEFAULT now() NOT NULL
+    );
+  `);
+
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS "seller_requests" (
+      "id" serial PRIMARY KEY NOT NULL,
+      "request_code" text NOT NULL UNIQUE,
+      "user_id" integer REFERENCES "users"("id") ON DELETE SET NULL,
+      "seller_name" text NOT NULL,
+      "email" text NOT NULL,
+      "whatsapp" text NOT NULL,
+      "expected_price_inr" integer NOT NULL,
+      "account_level" integer NOT NULL,
+      "description" text NOT NULL,
+      "additional_info" text DEFAULT '' NOT NULL,
+      "images" jsonb DEFAULT '[]'::jsonb NOT NULL,
+      "video_url" text,
+      "status" text DEFAULT 'Pending' NOT NULL,
+      "admin_notes" text DEFAULT '' NOT NULL,
+      "converted_account_id" integer REFERENCES "ff_accounts"("id") ON DELETE SET NULL,
+      "created_at" timestamp DEFAULT now() NOT NULL,
+      "updated_at" timestamp DEFAULT now() NOT NULL
+    );
+  `);
+
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS "sensitivity_products" (
+      "id" serial PRIMARY KEY NOT NULL,
+      "slug" text NOT NULL UNIQUE,
+      "name" text NOT NULL,
+      "category" text NOT NULL,
+      "image_url" text NOT NULL,
+      "description" text NOT NULL,
+      "device_compatibility" text NOT NULL,
+      "dpi_info" text DEFAULT 'Default' NOT NULL,
+      "general_sens" integer DEFAULT 100 NOT NULL,
+      "red_dot_sens" integer DEFAULT 95 NOT NULL,
+      "scope_2x_sens" integer DEFAULT 85 NOT NULL,
+      "scope_4x_sens" integer DEFAULT 75 NOT NULL,
+      "sniper_scope_sens" integer DEFAULT 60 NOT NULL,
+      "free_look_sens" integer DEFAULT 80 NOT NULL,
+      "price_inr" integer NOT NULL,
+      "discount_percent" integer DEFAULT 0 NOT NULL,
+      "status" text DEFAULT 'Available' NOT NULL,
+      "featured" boolean DEFAULT false NOT NULL,
+      "best_seller" boolean DEFAULT false NOT NULL,
+      "download_file_url" text,
+      "download_file_name" text,
+      "download_content_type" text,
+      "created_at" timestamp DEFAULT now() NOT NULL,
+      "updated_at" timestamp DEFAULT now() NOT NULL
+    );
+  `);
+
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS "orders" (
+      "id" serial PRIMARY KEY NOT NULL,
+      "order_code" text NOT NULL UNIQUE,
+      "user_id" integer REFERENCES "users"("id") ON DELETE SET NULL,
+      "customer_name" text NOT NULL,
+      "customer_email" text NOT NULL,
+      "customer_whatsapp" text NOT NULL,
+      "product_type" text NOT NULL,
+      "product_id" integer NOT NULL,
+      "product_title" text NOT NULL,
+      "amount_inr" integer NOT NULL,
+      "payment_method" text DEFAULT 'upi_manual' NOT NULL,
+      "payment_status" text DEFAULT 'Pending' NOT NULL,
+      "order_status" text DEFAULT 'Payment Pending' NOT NULL,
+      "upi_reference" text DEFAULT '' NOT NULL,
+      "payment_proof_url" text,
+      "razorpay_order_id" text,
+      "razorpay_payment_id" text,
+      "delivery_info" text DEFAULT '' NOT NULL,
+      "notes" text DEFAULT '' NOT NULL,
+      "created_at" timestamp DEFAULT now() NOT NULL,
+      "updated_at" timestamp DEFAULT now() NOT NULL
+    );
+  `);
+
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS "support_enquiries" (
+      "id" serial PRIMARY KEY NOT NULL,
+      "ticket_code" text NOT NULL UNIQUE,
+      "user_id" integer REFERENCES "users"("id") ON DELETE SET NULL,
+      "name" text NOT NULL,
+      "email" text NOT NULL,
+      "whatsapp" text DEFAULT '' NOT NULL,
+      "order_code" text DEFAULT '' NOT NULL,
+      "subject" text NOT NULL,
+      "message" text NOT NULL,
+      "status" text DEFAULT 'Open' NOT NULL,
+      "admin_reply" text DEFAULT '' NOT NULL,
+      "created_at" timestamp DEFAULT now() NOT NULL,
+      "updated_at" timestamp DEFAULT now() NOT NULL
+    );
+  `);
+
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS "reviews" (
+      "id" serial PRIMARY KEY NOT NULL,
+      "author_name" text NOT NULL,
+      "author_role" text DEFAULT 'Verified Buyer' NOT NULL,
+      "rating" integer DEFAULT 5 NOT NULL,
+      "comment" text NOT NULL,
+      "product_type" text DEFAULT 'ff_account' NOT NULL,
+      "created_at" timestamp DEFAULT now() NOT NULL
+    );
+  `);
+
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS "site_settings" (
+      "id" serial PRIMARY KEY NOT NULL,
+      "key" text NOT NULL UNIQUE,
+      "value" jsonb NOT NULL,
+      "updated_at" timestamp DEFAULT now() NOT NULL
+    );
+  `);
+}
+
 let seedPromise: Promise<void> | null = null;
 
 export async function ensureSeeded(): Promise<void> {
   if (seedPromise) return seedPromise;
   seedPromise = (async () => {
     try {
+      await ensureSchema();
       const existingSettings = await db.select({ total: count() }).from(siteSettings);
       if ((existingSettings[0]?.total ?? 0) === 0) {
         await db

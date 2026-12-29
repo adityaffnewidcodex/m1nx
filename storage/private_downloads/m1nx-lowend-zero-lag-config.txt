@@ -1,0 +1,12 @@
+M1NX STORE — Low-End Device (2GB–4GB RAM)
+============================================
+Recommended DPI: Default or 480 max (avoid overheating)
+Graphics: Smooth + High FPS
+
+In-Game Sensitivity:
+- General: 100
+- Red Dot: 99
+- 2X Scope: 92
+- 4X Scope: 85
+- Sniper Scope: 68
+- Free Look: 88

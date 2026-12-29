@@ -7,7 +7,6 @@ import multer from 'multer';
 import QRCode from 'qrcode';
 import { z } from 'zod';
 import { and, count, desc, eq, inArray, or, sql } from 'drizzle-orm';
-import { createServer as createViteServer } from 'vite';
 import { db } from './src/db/index.ts';
 import {
   ffAccounts,
@@ -22,6 +21,7 @@ import {
 import {
   DEFAULT_SITE_SETTINGS,
   PRIVATE_DOWNLOADS_DIR,
+  STORAGE_ROOT,
   ensureSeeded,
 } from './src/db/seed-data.ts';
 import {
@@ -49,13 +49,18 @@ import type { SiteSettings } from './src/types/store.ts';
 
 const PORT = Number(process.env['PORT'] || 3000);
 const isProduction = process.env['NODE_ENV'] === 'production';
+const isVercel = Boolean(process.env['VERCEL']);
 
-const PUBLIC_UPLOADS_DIR = path.resolve(process.cwd(), 'storage', 'public_uploads');
-const PAYMENT_PROOFS_DIR = path.resolve(process.cwd(), 'storage', 'payment_proofs');
+const PUBLIC_UPLOADS_DIR = path.join(STORAGE_ROOT, 'public_uploads');
+const PAYMENT_PROOFS_DIR = path.join(STORAGE_ROOT, 'payment_proofs');
 
-fs.mkdirSync(PUBLIC_UPLOADS_DIR, { recursive: true });
-fs.mkdirSync(PAYMENT_PROOFS_DIR, { recursive: true });
-fs.mkdirSync(PRIVATE_DOWNLOADS_DIR, { recursive: true });
+try {
+  fs.mkdirSync(PUBLIC_UPLOADS_DIR, { recursive: true });
+  fs.mkdirSync(PAYMENT_PROOFS_DIR, { recursive: true });
+  fs.mkdirSync(PRIVATE_DOWNLOADS_DIR, { recursive: true });
+} catch (err) {
+  console.warn('Storage directory initialization warning:', err);
+}
 
 function safeResolveInside(baseDir: string, filename: string): string | null {
   const cleaned = path.basename(filename);
@@ -182,7 +187,7 @@ function serializeOrderPublicTracking(row: typeof orders.$inferSelect) {
   };
 }
 
-const app = express();
+export const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '2mb' }));
@@ -1689,9 +1694,10 @@ app.put('/api/admin/settings', requireAdmin, async (req, res) => {
   }
 });
 
-// Start Vite dev server middleware or serve built SPA in production
+// Start Vite dev server middleware or serve built SPA in production (non-Vercel)
 async function startServer() {
   if (!isProduction) {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
@@ -1710,7 +1716,11 @@ async function startServer() {
   });
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start server:', err);
-  process.exit(1);
-});
+if (!isVercel) {
+  startServer().catch((err) => {
+    console.error('Failed to start server:', err);
+    process.exit(1);
+  });
+}
+
+export default app;

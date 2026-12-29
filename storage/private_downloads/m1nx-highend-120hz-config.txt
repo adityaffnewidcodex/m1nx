@@ -1,0 +1,12 @@
+M1NX STORE — High-End 120Hz Tournament Config
+================================================
+Devices: Snapdragon 8 Gen series / iPhone ProMotion / ROG / iQOO
+Recommended DPI: 720 (Android) / High Refining Cursor (iOS)
+
+In-Game Sensitivity:
+- General: 97
+- Red Dot: 94
+- 2X Scope: 86
+- 4X Scope: 78
+- Sniper Scope: 64
+- Free Look: 84
