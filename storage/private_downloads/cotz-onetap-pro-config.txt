@@ -1,0 +1,17 @@
+COTZ FF STORE — Precision One-Tap Pro Pack
+=========================================
+Devices: Android 6GB–12GB RAM (90Hz / 120Hz)
+Recommended DPI: 680 - 760
+
+In-Game Sensitivity:
+- General: 100
+- Red Dot: 96
+- 2X Scope: 88
+- 4X Scope: 79
+- Sniper Scope: 62
+- Free Look: 82
+
+HUD & Fire Button Notes:
+- Primary Fire Button Size: 42% – 46%
+- Pointer Speed: Max (100%)
+- Drag Angle: Clean straight-up flick for mid-range M1887/Desert Eagle.

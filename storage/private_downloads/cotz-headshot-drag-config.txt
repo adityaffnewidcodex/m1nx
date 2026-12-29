@@ -1,0 +1,16 @@
+COTZ FF STORE — Drag Headshot Velocity Pack
+===========================================
+Devices: Universal Android (4GB – 8GB RAM)
+Recommended DPI: 540 - 620
+
+In-Game Sensitivity:
+- General: 98
+- Red Dot: 92
+- 2X Scope: 84
+- 4X Scope: 74
+- Sniper Scope: 58
+- Free Look: 75
+
+Notes:
+- Keep touch delay set to Short.
+- Practice smooth J-curve drags in Training Ground for 10 mins.

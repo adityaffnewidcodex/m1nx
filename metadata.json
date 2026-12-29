@@ -1,0 +1,6 @@
+{
+  "name": "COTZ FF STORE",
+  "description": "Premium marketplace for buying and selling verified Free Fire accounts (FF IDs) and precision sensitivity packs with UPI payments, seller requests, order tracking, and full admin controls.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
