@@ -175,6 +175,17 @@ export function AdminDashboardPage({
     }
   }, [isAuthorized, loadAll]);
 
+  const readJsonSafe = async (res: Response): Promise<Record<string, any>> => {
+    const text = await res.text();
+    try {
+      return text ? (JSON.parse(text) as Record<string, any>) : {};
+    } catch {
+      throw new Error(
+        'Backend server (/api) is not available on this host. Use the live AI Studio app or deploy the Express server (server.ts) with your database instead of a static frontend build.'
+      );
+    }
+  };
+
   const handlePasscodeSetup = async (e: FormEvent) => {
     e.preventDefault();
     setAuthError('');
@@ -193,7 +204,7 @@ export function AdminDashboardPage({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ passcode: passcodeInput.trim() }),
       });
-      const data = await res.json();
+      const data = await readJsonSafe(res);
       if (!res.ok) throw new Error(data.error || 'Could not configure passcode.');
       setAdminSessionToken(data.token);
       setPasscodeConfigured(true);
@@ -221,7 +232,7 @@ export function AdminDashboardPage({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ passcode: passcodeInput.trim() }),
       });
-      const data = await res.json();
+      const data = await readJsonSafe(res);
       if (!res.ok) throw new Error(data.error || 'Incorrect passcode.');
       setAdminSessionToken(data.token);
       setPasscodeInput('');

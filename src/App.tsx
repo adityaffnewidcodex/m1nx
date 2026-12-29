@@ -69,25 +69,39 @@ export default function App() {
   const [sensitivity, setSensitivity] = useState<SensitivityProduct[]>([]);
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState('');
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [passcodeAdmin, setPasscodeAdmin] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [checkoutTarget, setCheckoutTarget] = useState<CheckoutTarget | null>(null);
 
   const loadStorefront = useCallback(async () => {
+    setApiError('');
     try {
-      const [settingsRes, accRes, sensRes, revRes] = await Promise.all([
-        fetch('/api/settings').then((r) => r.json()),
-        fetch('/api/accounts').then((r) => r.json()),
-        fetch('/api/sensitivity').then((r) => r.json()),
-        fetch('/api/reviews').then((r) => r.json()),
+      const responses = await Promise.all([
+        fetch('/api/settings'),
+        fetch('/api/accounts'),
+        fetch('/api/sensitivity'),
+        fetch('/api/reviews'),
       ]);
+      const [settingsRes, accRes, sensRes, revRes] = await Promise.all(
+        responses.map(async (r) => {
+          const text = await r.text();
+          if (!r.ok) {
+            throw new Error(`API ${r.status}`);
+          }
+          return JSON.parse(text);
+        })
+      );
       if (settingsRes.settings) setSettings(settingsRes.settings);
       if (Array.isArray(accRes.accounts)) setAccounts(accRes.accounts);
       if (Array.isArray(sensRes.products)) setSensitivity(sensRes.products);
       if (Array.isArray(revRes.reviews)) setReviews(revRes.reviews);
     } catch (err) {
       console.error('Storefront load failed:', err);
+      setApiError(
+        'Store backend (/api) could not be reached on this host. Publish this app from AI Studio or run server.ts with your database so products and Admin Login work.'
+      );
     } finally {
       setLoading(false);
     }
@@ -138,6 +152,17 @@ export default function App() {
           passcodeAdmin={passcodeAdmin}
           onOpenAuth={() => setAuthModalOpen(true)}
         />
+
+        {apiError && (
+          <div
+            role="alert"
+            className="max-w-[1440px] mx-auto px-4 sm:px-6 pt-4"
+          >
+            <div className="rounded-xl px-4 py-3 bg-red-500/15 border border-red-500/40 text-xs sm:text-sm text-red-200 font-medium">
+              {apiError}
+            </div>
+          </div>
+        )}
 
         <div key={route.page} className="flex-1 page-enter">
         {route.page === 'home' && (
