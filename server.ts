@@ -202,6 +202,19 @@ app.get('/api/media/:filename', (req: Request, res: Response) => {
   res.sendFile(resolved);
 });
 
+// Health endpoint (instant, never blocked by DB seeding)
+app.get('/api/health', (_req, res) => {
+  res.json({
+    ok: true,
+    runtime: isVercel ? 'vercel' : 'node',
+    dbConfigured: Boolean(
+      process.env['DATABASE_URL'] ||
+        process.env['POSTGRES_URL'] ||
+        process.env['SQL_HOST']
+    ),
+  });
+});
+
 // Lazy DB seeding middleware for API requests
 app.use('/api', async (_req, _res, next) => {
   try {
@@ -210,11 +223,6 @@ app.use('/api', async (_req, _res, next) => {
     console.error('Seed guard warning:', err);
   }
   next();
-});
-
-// Health endpoint
-app.get('/api/health', (_req, res) => {
-  res.json({ ok: true });
 });
 
 // Auth profile endpoint
@@ -1692,6 +1700,14 @@ app.put('/api/admin/settings', requireAdmin, async (req, res) => {
     console.error('Admin update settings failed:', error);
     res.status(500).json({ error: 'Failed to save website settings.' });
   }
+});
+
+// Global JSON error handler for /api routes (prevents plain-text 500s)
+app.use('/api', (err: unknown, _req: Request, res: Response, _next: express.NextFunction) => {
+  console.error('API error:', err);
+  if (res.headersSent) return;
+  const message = err instanceof Error ? err.message : 'Internal server error.';
+  res.status(500).json({ error: message });
 });
 
 // Start Vite dev server middleware or serve built SPA in production (non-Vercel)
