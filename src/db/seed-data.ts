@@ -45,6 +45,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   footerDescription: 'M1NX STORE is an independent Free Fire account exchange and sensitivity configuration storefront serving players across India.',
   contactEmail: 'support@m1nxstore.in',
   whatsappNumber: '+919876543210',
+  whatsappChannelUrl: '',
   telegramUrl: 'https://t.me/m1nxstore',
   instagramUrl: 'https://instagram.com/m1nxstore',
   youtubeUrl: 'https://youtube.com/@m1nxstore',

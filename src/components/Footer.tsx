@@ -1,4 +1,4 @@
-import { Mail, MessageCircle, Send } from 'lucide-react';
+import { Mail, MessageCircle } from 'lucide-react';
 import { BrandLogo } from './BrandMark';
 import { formatWhatsAppUrl, isSafeExternalUrl } from '../utils/marketplace';
 import type { PageRoute } from './Navbar';
@@ -15,11 +15,15 @@ export function Footer({ settings, onNavigate }: FooterProps) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const whatsappChannelHref = isSafeExternalUrl(settings.whatsappChannelUrl)
+    ? settings.whatsappChannelUrl!
+    : formatWhatsAppUrl(settings.whatsappNumber, `Hi ${settings.siteName}, please share your WhatsApp Channel link!`);
+
   const socials = [
     { label: 'Instagram', url: settings.instagramUrl },
     { label: 'YouTube', url: settings.youtubeUrl },
     { label: 'Discord', url: settings.discordUrl },
-    { label: 'Telegram', url: settings.telegramUrl },
+    { label: 'WhatsApp Channel', url: whatsappChannelHref },
   ].filter((s) => isSafeExternalUrl(s.url));
 
   return (
@@ -44,6 +48,11 @@ export function Footer({ settings, onNavigate }: FooterProps) {
             <li>
               <button type="button" onClick={() => go({ page: 'sensitivity' })} className="hover:text-white transition-colors">
                 Sensitivity Store
+              </button>
+            </li>
+            <li>
+              <button type="button" onClick={() => go({ page: 'diamonds' })} className="hover:text-white transition-colors">
+                Free Fire Diamonds
               </button>
             </li>
             <li>
@@ -73,19 +82,17 @@ export function Footer({ settings, onNavigate }: FooterProps) {
                 <span>WhatsApp Support</span>
               </a>
             </li>
-            {isSafeExternalUrl(settings.telegramUrl) && (
-              <li>
-                <a
-                  href={settings.telegramUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 hover:text-white transition-colors"
-                >
-                  <Send className="w-4 h-4 text-blue-400" />
-                  <span>Telegram Channel</span>
-                </a>
-              </li>
-            )}
+            <li>
+              <a
+                href={whatsappChannelHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 hover:text-white transition-colors"
+              >
+                <MessageCircle className="w-4 h-4 text-emerald-400" />
+                <span>WhatsApp Channel</span>
+              </a>
+            </li>
             <li>
               <a
                 href={`mailto:${settings.contactEmail}`}

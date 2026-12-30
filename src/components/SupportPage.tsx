@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { CheckCircle2, Mail, MessageCircle, Send } from 'lucide-react';
+import { CheckCircle2, Mail, MessageCircle } from 'lucide-react';
 import { optionalAuthFetch } from '../lib/firebase';
 import { formatWhatsAppUrl, isSafeExternalUrl, validateEmailAddress } from '../utils/marketplace';
 import type { CurrentUser, SiteSettings } from '../types/store';
@@ -59,7 +59,7 @@ export function SupportPage({ settings, user }: SupportPageProps) {
       <div className="mb-10 max-w-2xl">
         <h1 className="font-display text-3xl sm:text-4xl font-bold text-white">Customer Support</h1>
         <p className="text-sm text-zinc-400 mt-2">
-          Reach our support team directly via WhatsApp, Telegram, email, or submit an order-linked enquiry below. {settings.supportHours}.
+          Reach our support team directly via WhatsApp, WhatsApp Channel, email, or submit an order-linked enquiry below. {settings.supportHours}.
         </p>
       </div>
 
@@ -77,15 +77,19 @@ export function SupportPage({ settings, user }: SupportPageProps) {
         </a>
 
         <a
-          href={isSafeExternalUrl(settings.telegramUrl) ? settings.telegramUrl : '#'}
+          href={
+            isSafeExternalUrl(settings.whatsappChannelUrl)
+              ? settings.whatsappChannelUrl!
+              : formatWhatsAppUrl(settings.whatsappNumber, `Hi ${settings.siteName}, please share your WhatsApp Channel link!`)
+          }
           target="_blank"
           rel="noopener noreferrer"
-          className="rounded-xl p-6 bg-[#111116] border border-white/10 hover:border-blue-400/60 transition-colors space-y-2"
+          className="rounded-xl p-6 bg-[#111116] border border-white/10 hover:border-emerald-400/60 transition-colors space-y-2"
         >
-          <Send className="w-6 h-6 text-blue-400" />
-          <h2 className="font-display text-base font-semibold text-white">Telegram Support</h2>
-          <p className="text-xs text-zinc-400">Official store updates, new stock alerts, and desk help.</p>
-          <p className="text-xs text-blue-300 pt-1 truncate">{settings.telegramUrl || 'Configure in Admin'}</p>
+          <MessageCircle className="w-6 h-6 text-emerald-400" />
+          <h2 className="font-display text-base font-semibold text-white">WhatsApp Channel</h2>
+          <p className="text-xs text-zinc-400">Official store updates, new stock alerts, and diamond deals.</p>
+          <p className="text-xs text-emerald-300 pt-1 truncate">{settings.whatsappChannelUrl || 'Join Official Channel'}</p>
         </a>
 
         <a

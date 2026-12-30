@@ -4,8 +4,9 @@ import {
   ChevronDown,
   Crown,
   Gift,
+  Gem,
   Headphones,
-  Send,
+  MessageCircle,
   Settings,
   ShieldCheck,
   ShoppingBag,
@@ -20,7 +21,8 @@ import {
 import { AccountCard } from './AccountCard';
 import { SensitivityCard } from './SensitivityCard';
 import { MediaImage } from './MediaImage';
-import { isSafeExternalUrl } from '../utils/marketplace';
+import { formatInr, formatWhatsAppUrl, isSafeExternalUrl } from '../utils/marketplace';
+import { DIAMOND_PACKS, type DiamondPack } from '../utils/diamonds';
 import type { PageRoute } from './Navbar';
 import type { FFAccount, ReviewItem, SensitivityProduct, SiteSettings } from '../types/store';
 
@@ -33,6 +35,7 @@ interface HomePageProps {
   onNavigate: (next: PageRoute) => void;
   onBuyAccount?: (account: FFAccount) => void;
   onBuySensitivity?: (pack: SensitivityProduct) => void;
+  onBuyDiamond?: (pack: DiamondPack, playerUid: string) => void;
 }
 
 export function HomePage({
@@ -44,6 +47,7 @@ export function HomePage({
   onNavigate,
   onBuyAccount,
   onBuySensitivity,
+  onBuyDiamond,
 }: HomePageProps) {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
@@ -57,14 +61,12 @@ export function HomePage({
   const mainCharMale = '/assets/aistudio/images_86d9b212.jpg';
   const mainCharFemale = '/assets/aistudio/images__1__551b05fb.jpg';
 
-  const telegramHandle = (() => {
-    try {
-      const path = new URL(settings.telegramUrl).pathname.replace(/\//g, '').trim();
-      return path ? `@${path}` : '@M1NXSTORE';
-    } catch {
-      return '@M1NXSTORE';
-    }
-  })();
+  const whatsappChannelHref = isSafeExternalUrl(settings.whatsappChannelUrl)
+    ? settings.whatsappChannelUrl!
+    : formatWhatsAppUrl(
+        settings.whatsappNumber,
+        `Hi ${settings.siteName}, please share your WhatsApp Channel link!`
+      );
 
   const go = (target: PageRoute) => {
     onNavigate(target);
@@ -74,6 +76,7 @@ export function HomePage({
   const categories: Array<{ label: string; icon: typeof ShoppingBag; target: PageRoute }> = [
     { label: 'FF ID Buy', icon: ShoppingBag, target: { page: 'accounts' } },
     { label: 'FF ID Sell', icon: Repeat, target: { page: 'sell' } },
+    { label: 'FF Diamonds', icon: Gem, target: { page: 'diamonds' } },
     { label: 'Sensitivity Packs', icon: Crosshair, target: { page: 'sensitivity' } },
     { label: 'Track Order', icon: ClipboardList, target: { page: 'track' } },
     { label: '24x7 Support', icon: Headphones, target: { page: 'support' } },
@@ -215,27 +218,27 @@ export function HomePage({
       </section>
 
       {/* =================================================================
-          ROW 2: TELEGRAM | FF ID BUY | FF SENSITIVITY PACKS
+          ROW 2: WHATSAPP CHANNEL | FF ID BUY | FF SENSITIVITY PACKS
           ================================================================= */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch rise-in rise-delay-1">
-        {/* Left: Join Our Telegram */}
+        {/* Left: Join Our WhatsApp Channel */}
         <div className="lg:col-span-2 portal-panel-purple">
           <a
-            href={isSafeExternalUrl(settings.telegramUrl) ? settings.telegramUrl : '#'}
+            href={whatsappChannelHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="portal-panel-inner rgb-sheen h-full p-4 flex flex-col items-center justify-center text-center gap-3 hover:bg-purple-950/60 transition-colors"
+            className="portal-panel-inner rgb-sheen h-full p-4 flex flex-col items-center justify-center text-center gap-3 hover:bg-emerald-950/40 transition-colors"
           >
             <div className="flex items-center gap-2.5">
-              <span className="w-10 h-10 rounded-full bg-sky-500 flex items-center justify-center text-white shadow-[0_0_20px_-2px_rgba(14,165,233,0.85)] shrink-0">
-                <Send className="w-5 h-5 -ml-0.5" />
+              <span className="w-10 h-10 rounded-full bg-emerald-500 flex items-center justify-center text-white shadow-[0_0_20px_-2px_rgba(16,185,129,0.85)] shrink-0">
+                <MessageCircle className="w-5 h-5" />
               </span>
               <span className="font-display text-sm font-extrabold text-white text-left leading-tight">
-                Join Our<br />Telegram
+                Join Our<br />WhatsApp<br />Channel
               </span>
             </div>
             <div className="space-y-1">
-              <p className="text-xs font-bold text-sky-300 truncate max-w-[160px]">{telegramHandle}</p>
+              <p className="text-xs font-bold text-emerald-300 truncate max-w-[160px]">Official Channel</p>
               <p className="text-[11px] font-semibold text-zinc-200">Get Latest Deals!</p>
             </div>
           </a>
@@ -319,6 +322,62 @@ export function HomePage({
                 ))}
               </div>
             )}
+          </div>
+        </div>
+      </section>
+
+      {/* =================================================================
+          FREE FIRE DIAMOND TOP-UP STRIP
+          ================================================================= */}
+      <section className="portal-panel-cyan rise-in rise-delay-2">
+        <div className="portal-panel-inner p-3.5 sm:p-4 space-y-3">
+          <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-cyan-400/25">
+            <h2 className="font-display text-base sm:text-lg font-extrabold text-white flex items-center gap-2">
+              <Gem className="w-4 h-4 text-cyan-300" />
+              <span>Free Fire Diamond Top-Up</span>
+            </h2>
+            <button
+              type="button"
+              onClick={() => go({ page: 'diamonds' })}
+              className="text-xs font-semibold text-cyan-200 hover:text-yellow-300 inline-flex items-center gap-1 whitespace-nowrap"
+            >
+              <span>View All Packs</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3">
+            {DIAMOND_PACKS.slice(0, 4).map((pack) => (
+              <div
+                key={pack.id}
+                className="rounded-xl p-3 bg-[#110622]/90 border border-cyan-400/30 hover:border-yellow-400/60 transition-colors flex flex-col justify-between gap-2.5"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="font-display text-sm font-extrabold text-white leading-tight">
+                      {pack.label}
+                    </p>
+                    {pack.bonusDiamonds > 0 && (
+                      <p className="text-[11px] font-bold text-cyan-300">
+                        +{pack.bonusDiamonds} Bonus
+                      </p>
+                    )}
+                  </div>
+                  <Gem className="w-4 h-4 text-cyan-300 shrink-0 mt-0.5" />
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono-tabular text-sm sm:text-base font-black text-yellow-300">
+                    {formatInr(pack.priceInr)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => (onBuyDiamond ? onBuyDiamond(pack, '') : go({ page: 'diamonds' }))}
+                    className="btn-gold px-3 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap"
+                  >
+                    Buy Now
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </section>

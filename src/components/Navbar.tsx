@@ -5,6 +5,7 @@ import {
   ShoppingBag,
   Repeat,
   Crosshair,
+  Gem,
   Headphones,
   ShieldCheck,
   User,
@@ -21,6 +22,7 @@ export type PageRoute =
   | { page: 'account-detail'; idOrSlug: string }
   | { page: 'sensitivity' }
   | { page: 'sensitivity-detail'; idOrSlug: string }
+  | { page: 'diamonds' }
   | { page: 'sell' }
   | { page: 'track'; initialCode?: string }
   | { page: 'support' }
@@ -55,6 +57,12 @@ export function Navbar({ route, onNavigate, settings, user, passcodeAdmin, onOpe
       icon: Crosshair,
       target: { page: 'sensitivity' },
       active: route.page === 'sensitivity' || route.page === 'sensitivity-detail',
+    },
+    {
+      label: 'Diamonds',
+      icon: Gem,
+      target: { page: 'diamonds' },
+      active: route.page === 'diamonds',
     },
     {
       label: 'Orders',
@@ -98,7 +106,7 @@ export function Navbar({ route, onNavigate, settings, user, passcodeAdmin, onOpe
                   key={item.label}
                   type="button"
                   onClick={() => handleNav(item.target)}
-                  className={`relative inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-[13px] font-semibold whitespace-nowrap shrink-0 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400 ${
+                  className={`relative inline-flex items-center gap-1.5 px-2 xl:px-3 py-2 rounded-lg text-[12.5px] xl:text-[13px] font-semibold whitespace-nowrap shrink-0 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400 ${
                     item.active
                       ? 'text-yellow-300 bg-yellow-400/10'
                       : 'text-zinc-200 hover:text-white hover:bg-white/5'

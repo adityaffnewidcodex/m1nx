@@ -46,6 +46,7 @@ import {
   generateReferenceCode,
   isSafeExternalUrl,
 } from './src/utils/marketplace.ts';
+import { findDiamondPackById } from './src/utils/diamonds.ts';
 import type { SiteSettings } from './src/types/store.ts';
 
 const PORT = Number(process.env['PORT'] || 3000);
@@ -698,11 +699,12 @@ app.get('/api/seller-requests/track/:code', async (req, res) => {
 // ORDERS & PAYMENTS
 // ========================
 const createOrderSchema = z.object({
-  productType: z.enum(['ff_account', 'sensitivity']),
+  productType: z.enum(['ff_account', 'sensitivity', 'diamond']),
   productId: z.number().int().positive(),
   customerName: z.string().trim().min(2).max(100),
   customerEmail: z.string().trim().email().max(150),
   customerWhatsapp: z.string().trim().min(10).max(20),
+  playerUid: z.string().trim().max(20).optional(),
   paymentMethod: z.enum(['upi_manual', 'razorpay']).default('upi_manual'),
   upiReference: z.string().trim().max(80).default(''),
   paymentProofFilename: z.string().trim().max(120).optional(),
@@ -726,6 +728,7 @@ app.post('/api/orders', optionalAuth, async (req: AuthRequest, res: Response) =>
     let productTitle = '';
     let authoritativeAmount = 0;
 
+    let cleanedPlayerUid = '';
     if (parsed.data.productType === 'ff_account') {
       const rows = await db
         .select()
@@ -742,7 +745,7 @@ app.post('/api/orders', optionalAuth, async (req: AuthRequest, res: Response) =>
       }
       productTitle = rows[0].title;
       authoritativeAmount = rows[0].priceInr;
-    } else {
+    } else if (parsed.data.productType === 'sensitivity') {
       const rows = await db
         .select()
         .from(sensitivityProducts)
@@ -758,6 +761,22 @@ app.post('/api/orders', optionalAuth, async (req: AuthRequest, res: Response) =>
       }
       productTitle = rows[0].name;
       authoritativeAmount = calculateDiscountedPrice(rows[0].priceInr, rows[0].discountPercent);
+    } else {
+      const pack = findDiamondPackById(parsed.data.productId);
+      if (!pack) {
+        res.status(404).json({ error: 'Selected diamond pack was not found.' });
+        return;
+      }
+      cleanedPlayerUid = (parsed.data.playerUid || '').replace(/\D/g, '');
+      if (cleanedPlayerUid.length < 5 || cleanedPlayerUid.length > 15) {
+        res.status(400).json({ error: 'Please enter a valid Free Fire Player UID (5–15 digits).' });
+        return;
+      }
+      productTitle =
+        pack.bonusDiamonds > 0
+          ? `FF ${pack.label} (+${pack.bonusDiamonds} Bonus)`
+          : `FF ${pack.label}`;
+      authoritativeAmount = pack.priceInr;
     }
 
     let safeProof: string | null = null;
@@ -767,6 +786,10 @@ app.post('/api/orders', optionalAuth, async (req: AuthRequest, res: Response) =>
         safeProof = path.basename(check);
       }
     }
+
+    const combinedNotes = cleanedPlayerUid
+      ? `FF UID: ${cleanedPlayerUid}${parsed.data.notes ? ` | ${parsed.data.notes}` : ''}`
+      : parsed.data.notes;
 
     const orderCode = generateReferenceCode('M1NX');
     const inserted = await db
@@ -786,7 +809,7 @@ app.post('/api/orders', optionalAuth, async (req: AuthRequest, res: Response) =>
         orderStatus: 'Payment Pending',
         upiReference: parsed.data.upiReference.trim(),
         paymentProofUrl: safeProof,
-        notes: parsed.data.notes,
+        notes: combinedNotes,
       })
       .returning();
 
@@ -810,7 +833,7 @@ app.post('/api/payments/razorpay/create-order', optionalAuth, async (req: AuthRe
     }
 
     const schema = z.object({
-      productType: z.enum(['ff_account', 'sensitivity']),
+      productType: z.enum(['ff_account', 'sensitivity', 'diamond']),
       productId: z.number().int().positive(),
     });
     const parsed = schema.safeParse(req.body);
@@ -827,13 +850,20 @@ app.post('/api/payments/razorpay/create-order', optionalAuth, async (req: AuthRe
         return;
       }
       amountInr = rows[0].priceInr;
-    } else {
+    } else if (parsed.data.productType === 'sensitivity') {
       const rows = await db.select().from(sensitivityProducts).where(eq(sensitivityProducts.id, parsed.data.productId)).limit(1);
       if (rows.length === 0 || rows[0].status !== 'Available') {
         res.status(404).json({ error: 'Sensitivity pack unavailable.' });
         return;
       }
       amountInr = calculateDiscountedPrice(rows[0].priceInr, rows[0].discountPercent);
+    } else {
+      const pack = findDiamondPackById(parsed.data.productId);
+      if (!pack) {
+        res.status(404).json({ error: 'Diamond pack unavailable.' });
+        return;
+      }
+      amountInr = pack.priceInr;
     }
 
     const authHeader = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
@@ -1689,6 +1719,7 @@ app.put('/api/admin/settings', requireAdmin, async (req, res) => {
       footerDescription: String(incoming.footerDescription ?? current.footerDescription).trim().slice(0, 400),
       contactEmail: String(incoming.contactEmail ?? current.contactEmail).trim().slice(0, 120),
       whatsappNumber: String(incoming.whatsappNumber ?? current.whatsappNumber).trim().slice(0, 40),
+      whatsappChannelUrl: incoming.whatsappChannelUrl !== undefined && (incoming.whatsappChannelUrl === '' || isSafeExternalUrl(incoming.whatsappChannelUrl)) ? incoming.whatsappChannelUrl : (current.whatsappChannelUrl || ''),
       telegramUrl: incoming.telegramUrl !== undefined && (incoming.telegramUrl === '' || isSafeExternalUrl(incoming.telegramUrl)) ? incoming.telegramUrl : current.telegramUrl,
       instagramUrl: incoming.instagramUrl !== undefined && (incoming.instagramUrl === '' || isSafeExternalUrl(incoming.instagramUrl)) ? incoming.instagramUrl : current.instagramUrl,
       youtubeUrl: incoming.youtubeUrl !== undefined && (incoming.youtubeUrl === '' || isSafeExternalUrl(incoming.youtubeUrl)) ? incoming.youtubeUrl : current.youtubeUrl,

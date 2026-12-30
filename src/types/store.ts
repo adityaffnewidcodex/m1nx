@@ -26,6 +26,7 @@ export interface SiteSettings {
   footerDescription: string;
   contactEmail: string;
   whatsappNumber: string;
+  whatsappChannelUrl?: string;
   telegramUrl: string;
   instagramUrl: string;
   youtubeUrl: string;
@@ -117,7 +118,7 @@ export interface OrderRecord {
   customerName: string;
   customerEmail: string;
   customerWhatsapp: string;
-  productType: 'ff_account' | 'sensitivity';
+  productType: 'ff_account' | 'sensitivity' | 'diamond';
   productId: number;
   productTitle: string;
   amountInr: number;

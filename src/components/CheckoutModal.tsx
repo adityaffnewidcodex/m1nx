@@ -9,11 +9,14 @@ import {
   validateWhatsappNumber,
 } from '../utils/marketplace';
 import type { CurrentUser, FFAccount, SensitivityProduct, SiteSettings } from '../types/store';
+import type { DiamondPack } from '../utils/diamonds';
 
 export interface CheckoutTarget {
-  type: 'ff_account' | 'sensitivity';
+  type: 'ff_account' | 'sensitivity' | 'diamond';
   account?: FFAccount;
   sensitivity?: SensitivityProduct;
+  diamond?: DiamondPack;
+  playerUid?: string;
 }
 
 interface CheckoutModalProps {
@@ -25,16 +28,31 @@ interface CheckoutModalProps {
 }
 
 export function CheckoutModal({ target, settings, user, onClose, onOrderCreated }: CheckoutModalProps) {
-  const title = target.type === 'ff_account' ? target.account!.title : target.sensitivity!.name;
-  const productId = target.type === 'ff_account' ? target.account!.id : target.sensitivity!.id;
+  const title =
+    target.type === 'ff_account'
+      ? target.account!.title
+      : target.type === 'sensitivity'
+      ? target.sensitivity!.name
+      : target.diamond!.bonusDiamonds > 0
+      ? `FF ${target.diamond!.label} (+${target.diamond!.bonusDiamonds} Bonus)`
+      : `FF ${target.diamond!.label}`;
+  const productId =
+    target.type === 'ff_account'
+      ? target.account!.id
+      : target.type === 'sensitivity'
+      ? target.sensitivity!.id
+      : target.diamond!.id;
   const amountInr =
     target.type === 'ff_account'
       ? target.account!.priceInr
-      : calculateDiscountedPrice(target.sensitivity!.priceInr, target.sensitivity!.discountPercent);
+      : target.type === 'sensitivity'
+      ? calculateDiscountedPrice(target.sensitivity!.priceInr, target.sensitivity!.discountPercent)
+      : target.diamond!.priceInr;
 
   const [customerName, setCustomerName] = useState(user?.name || '');
   const [customerEmail, setCustomerEmail] = useState(user?.email || '');
   const [customerWhatsapp, setCustomerWhatsapp] = useState(user?.phone || '');
+  const [playerUid, setPlayerUid] = useState(target.playerUid || '');
   const [upiReference, setUpiReference] = useState('');
   const [notes, setNotes] = useState('');
   const [proofFilename, setProofFilename] = useState('');
@@ -88,6 +106,13 @@ export function CheckoutModal({ target, settings, user, onClose, onOrderCreated 
       setError('Please enter a valid WhatsApp number (10–15 digits).');
       return;
     }
+    if (target.type === 'diamond') {
+      const cleanedUid = playerUid.replace(/\D/g, '');
+      if (cleanedUid.length < 5 || cleanedUid.length > 15) {
+        setError('Please enter a valid Free Fire Player UID (5–15 digits).');
+        return;
+      }
+    }
     if (upiReference.trim().length < 6) {
       setError('Please enter your UPI transaction reference (UTR) number.');
       return;
@@ -103,6 +128,7 @@ export function CheckoutModal({ target, settings, user, onClose, onOrderCreated 
           customerName: customerName.trim(),
           customerEmail: customerEmail.trim(),
           customerWhatsapp: customerWhatsapp.trim(),
+          playerUid: target.type === 'diamond' ? playerUid.replace(/\D/g, '') : undefined,
           paymentMethod: 'upi_manual',
           upiReference: upiReference.trim(),
           paymentProofFilename: proofFilename || undefined,
@@ -217,6 +243,23 @@ export function CheckoutModal({ target, settings, user, onClose, onOrderCreated 
                 </p>
               </div>
             </div>
+
+            {target.type === 'diamond' && (
+              <div>
+                <label htmlFor="co-ff-uid" className="block text-xs font-medium text-cyan-300 mb-1.5">
+                  Free Fire Player UID (India Server) *
+                </label>
+                <input
+                  id="co-ff-uid"
+                  required
+                  inputMode="numeric"
+                  placeholder="Enter your numeric Free Fire UID (e.g. 1234567890)"
+                  value={playerUid}
+                  onChange={(e) => setPlayerUid(e.target.value.replace(/\D/g, '').slice(0, 15))}
+                  className="w-full px-3.5 py-2.5 rounded-lg bg-[#0c0c10] border border-cyan-400/40 text-sm font-mono-tabular text-white focus:outline-none focus:border-cyan-400"
+                />
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>

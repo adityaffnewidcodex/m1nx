@@ -8,6 +8,7 @@ import { MarketplacePage } from './components/MarketplacePage';
 import { AccountDetailPage } from './components/AccountDetailPage';
 import { SensitivityPage } from './components/SensitivityPage';
 import { SensitivityDetailPage } from './components/SensitivityDetailPage';
+import { DiamondsPage } from './components/DiamondsPage';
 import { SellIdPage } from './components/SellIdPage';
 import { TrackOrderPage } from './components/TrackOrderPage';
 import { SupportPage } from './components/SupportPage';
@@ -47,6 +48,7 @@ const FALLBACK_SETTINGS: SiteSettings = {
   footerDescription: 'M1NX STORE is an independent Free Fire account exchange and sensitivity configuration storefront serving players across India.',
   contactEmail: 'support@m1nxstore.in',
   whatsappNumber: '+919876543210',
+  whatsappChannelUrl: '',
   telegramUrl: 'https://t.me/m1nxstore',
   instagramUrl: 'https://instagram.com/m1nxstore',
   youtubeUrl: 'https://youtube.com/@m1nxstore',
@@ -191,6 +193,7 @@ export default function App() {
             onNavigate={setRoute}
             onBuyAccount={(account) => setCheckoutTarget({ type: 'ff_account', account })}
             onBuySensitivity={(pack) => setCheckoutTarget({ type: 'sensitivity', sensitivity: pack })}
+            onBuyDiamond={(diamond, playerUid) => setCheckoutTarget({ type: 'diamond', diamond, playerUid })}
           />
         )}
 
@@ -228,6 +231,14 @@ export default function App() {
             onBack={() => setRoute({ page: 'sensitivity' })}
             onBuyNow={(pack) => setCheckoutTarget({ type: 'sensitivity', sensitivity: pack })}
             onOpenAuth={() => setAuthModalOpen(true)}
+          />
+        )}
+
+        {route.page === 'diamonds' && (
+          <DiamondsPage
+            onBuyDiamond={(diamond, playerUid) =>
+              setCheckoutTarget({ type: 'diamond', diamond, playerUid })
+            }
           />
         )}
 
