@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   ArrowRight,
   ArrowRightLeft,
@@ -73,6 +73,34 @@ export function AdminDashboardPage({
 }: AdminDashboardPageProps) {
   const [tab, setTab] = useState<AdminTab>('overview');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const sidebarOpenRef = useRef(sidebarOpen);
+  sidebarOpenRef.current = sidebarOpen;
+
+  useEffect(() => {
+    const handlePopState = (event: PopStateEvent) => {
+      const st = (event.state || {}) as Record<string, unknown>;
+      if (sidebarOpenRef.current && st['m1nxMenu'] !== 'admin-sidebar') {
+        setSidebarOpen(false);
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const toggleSidebar = () => {
+    if (sidebarOpen) {
+      const st = (window.history.state || {}) as Record<string, unknown>;
+      setSidebarOpen(false);
+      if (st['m1nxMenu'] === 'admin-sidebar') window.history.back();
+    } else {
+      window.history.pushState(
+        { ...(window.history.state || {}), m1nxMenu: 'admin-sidebar' },
+        '',
+        window.location.hash || '#/admin'
+      );
+      setSidebarOpen(true);
+    }
+  };
   const [chartRange, setChartRange] = useState<ChartRange>('7D');
   const [selectedPoint, setSelectedPoint] = useState<number | null>(null);
   const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
@@ -602,7 +630,15 @@ export function AdminDashboardPage({
 
   const selectTab = (next: AdminTab) => {
     setTab(next);
-    setSidebarOpen(false);
+    if (sidebarOpen) {
+      const st = (window.history.state || {}) as Record<string, unknown>;
+      setSidebarOpen(false);
+      if (st['m1nxMenu'] === 'admin-sidebar') {
+        const cleaned = { ...st };
+        delete cleaned['m1nxMenu'];
+        window.history.replaceState(cleaned, '', window.location.hash || '#/admin');
+      }
+    }
   };
 
   // SVG chart coordinates (viewBox 460 x 150)
@@ -731,7 +767,7 @@ export function AdminDashboardPage({
               <div className="flex items-center gap-3 min-w-0">
                 <button
                   type="button"
-                  onClick={() => setSidebarOpen((v) => !v)}
+                  onClick={toggleSidebar}
                   aria-label="Toggle admin sidebar"
                   className="lg:hidden p-1.5 rounded-lg bg-purple-900/40 border border-purple-500/40 text-white"
                 >

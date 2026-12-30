@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth, authFetch } from './lib/firebase';
 import { Navbar, type PageRoute } from './components/Navbar';
@@ -18,6 +18,7 @@ import { LegalPage } from './components/LegalPage';
 import { AuthModal } from './components/AuthModal';
 import { CheckoutModal, type CheckoutTarget } from './components/CheckoutModal';
 import { RgbBackdrop } from './components/RgbBackdrop';
+import { hashToRoute, routeKey, routeToHash } from './utils/navigation';
 import type { CurrentUser, FFAccount, ReviewItem, SensitivityProduct, SiteSettings } from './types/store';
 
 const FALLBACK_SETTINGS: SiteSettings = {
@@ -65,7 +66,7 @@ const FALLBACK_SETTINGS: SiteSettings = {
 };
 
 export default function App() {
-  const [route, setRoute] = useState<PageRoute>({ page: 'home' });
+  const [route, setRoute] = useState<PageRoute>(() => hashToRoute(window.location.hash));
   const [settings, setSettings] = useState<SiteSettings>(FALLBACK_SETTINGS);
   const [accounts, setAccounts] = useState<FFAccount[]>([]);
   const [sensitivity, setSensitivity] = useState<SensitivityProduct[]>([]);
@@ -76,6 +77,104 @@ export default function App() {
   const [passcodeAdmin, setPasscodeAdmin] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [checkoutTarget, setCheckoutTarget] = useState<CheckoutTarget | null>(null);
+
+  const routeRef = useRef<PageRoute>(route);
+  const authOpenRef = useRef(authModalOpen);
+  const checkoutRef = useRef<CheckoutTarget | null>(checkoutTarget);
+
+  routeRef.current = route;
+  authOpenRef.current = authModalOpen;
+  checkoutRef.current = checkoutTarget;
+
+  const navigate = useCallback((next: PageRoute, options?: { replace?: boolean }) => {
+    const nextHash = routeToHash(next);
+    const sameRoute = routeKey(next) === routeKey(routeRef.current);
+    const currentState = (window.history.state || {}) as Record<string, unknown>;
+    const shouldReplace =
+      Boolean(options?.replace) ||
+      Boolean(currentState['m1nxMenu']) ||
+      Boolean(currentState['m1nxOverlay']);
+
+    if (shouldReplace) {
+      window.history.replaceState({ m1nxRoute: next }, '', nextHash);
+    } else if (!sameRoute) {
+      window.history.pushState({ m1nxRoute: next }, '', nextHash);
+    }
+
+    setRoute(next);
+    setAuthModalOpen(false);
+    setCheckoutTarget(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const openAuthModal = useCallback(() => {
+    if (!authOpenRef.current) {
+      window.history.pushState(
+        { m1nxRoute: routeRef.current, m1nxOverlay: 'auth' },
+        '',
+        routeToHash(routeRef.current)
+      );
+      setAuthModalOpen(true);
+    }
+  }, []);
+
+  const closeAuthModal = useCallback(() => {
+    const st = (window.history.state || {}) as Record<string, unknown>;
+    setAuthModalOpen(false);
+    if (st['m1nxOverlay'] === 'auth') {
+      window.history.back();
+    }
+  }, []);
+
+  const openCheckout = useCallback((target: CheckoutTarget) => {
+    if (!checkoutRef.current) {
+      window.history.pushState(
+        { m1nxRoute: routeRef.current, m1nxOverlay: 'checkout' },
+        '',
+        routeToHash(routeRef.current)
+      );
+    }
+    setCheckoutTarget(target);
+  }, []);
+
+  const closeCheckout = useCallback(() => {
+    const st = (window.history.state || {}) as Record<string, unknown>;
+    setCheckoutTarget(null);
+    if (st['m1nxOverlay'] === 'checkout') {
+      window.history.back();
+    }
+  }, []);
+
+  useEffect(() => {
+    const initialRoute = hashToRoute(window.location.hash);
+    window.history.replaceState({ m1nxRoute: initialRoute }, '', routeToHash(initialRoute));
+
+    const handlePopState = (event: PopStateEvent) => {
+      const st = (event.state || {}) as Record<string, unknown>;
+      const overlay = st['m1nxOverlay'];
+
+      if (checkoutRef.current && overlay !== 'checkout') {
+        setCheckoutTarget(null);
+      }
+      if (authOpenRef.current && overlay !== 'auth') {
+        setAuthModalOpen(false);
+      }
+
+      if (st['m1nxMenu']) {
+        return;
+      }
+
+      const nextRoute =
+        st['m1nxRoute'] && typeof st['m1nxRoute'] === 'object'
+          ? (st['m1nxRoute'] as PageRoute)
+          : hashToRoute(window.location.hash);
+
+      setRoute(nextRoute);
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   const loadStorefront = useCallback(async () => {
     setApiError('');
@@ -164,11 +263,11 @@ export default function App() {
       <div className="relative z-10 flex flex-col min-h-screen">
         <Navbar
           route={route}
-          onNavigate={setRoute}
+          onNavigate={navigate}
           settings={settings}
           user={user}
           passcodeAdmin={passcodeAdmin}
-          onOpenAuth={() => setAuthModalOpen(true)}
+          onOpenAuth={openAuthModal}
         />
 
         {apiError && (
@@ -190,10 +289,10 @@ export default function App() {
             sensitivity={sensitivity}
             reviews={reviews}
             loading={loading}
-            onNavigate={setRoute}
-            onBuyAccount={(account) => setCheckoutTarget({ type: 'ff_account', account })}
-            onBuySensitivity={(pack) => setCheckoutTarget({ type: 'sensitivity', sensitivity: pack })}
-            onBuyDiamond={(diamond, playerUid) => setCheckoutTarget({ type: 'diamond', diamond, playerUid })}
+            onNavigate={navigate}
+            onBuyAccount={(account) => openCheckout({ type: 'ff_account', account })}
+            onBuySensitivity={(pack) => openCheckout({ type: 'sensitivity', sensitivity: pack })}
+            onBuyDiamond={(diamond, playerUid) => openCheckout({ type: 'diamond', diamond, playerUid })}
           />
         )}
 
@@ -201,8 +300,8 @@ export default function App() {
           <MarketplacePage
             accounts={accounts}
             loading={loading}
-            onSelect={(acc) => setRoute({ page: 'account-detail', idOrSlug: acc.slug })}
-            onOpenSell={() => setRoute({ page: 'sell' })}
+            onSelect={(acc) => navigate({ page: 'account-detail', idOrSlug: acc.slug })}
+            onOpenSell={() => navigate({ page: 'sell' })}
           />
         )}
 
@@ -210,9 +309,9 @@ export default function App() {
           <AccountDetailPage
             idOrSlug={route.idOrSlug}
             settings={settings}
-            onBack={() => setRoute({ page: 'accounts' })}
-            onSelectRelated={(acc) => setRoute({ page: 'account-detail', idOrSlug: acc.slug })}
-            onBuyNow={(account) => setCheckoutTarget({ type: 'ff_account', account })}
+            onBack={() => navigate({ page: 'accounts' })}
+            onSelectRelated={(acc) => navigate({ page: 'account-detail', idOrSlug: acc.slug })}
+            onBuyNow={(account) => openCheckout({ type: 'ff_account', account })}
           />
         )}
 
@@ -220,24 +319,24 @@ export default function App() {
           <SensitivityPage
             products={sensitivity}
             loading={loading}
-            onSelect={(pack) => setRoute({ page: 'sensitivity-detail', idOrSlug: pack.slug })}
-            onBuyNow={(pack) => setCheckoutTarget({ type: 'sensitivity', sensitivity: pack })}
+            onSelect={(pack) => navigate({ page: 'sensitivity-detail', idOrSlug: pack.slug })}
+            onBuyNow={(pack) => openCheckout({ type: 'sensitivity', sensitivity: pack })}
           />
         )}
 
         {route.page === 'sensitivity-detail' && (
           <SensitivityDetailPage
             idOrSlug={route.idOrSlug}
-            onBack={() => setRoute({ page: 'sensitivity' })}
-            onBuyNow={(pack) => setCheckoutTarget({ type: 'sensitivity', sensitivity: pack })}
-            onOpenAuth={() => setAuthModalOpen(true)}
+            onBack={() => navigate({ page: 'sensitivity' })}
+            onBuyNow={(pack) => openCheckout({ type: 'sensitivity', sensitivity: pack })}
+            onOpenAuth={openAuthModal}
           />
         )}
 
         {route.page === 'diamonds' && (
           <DiamondsPage
             onBuyDiamond={(diamond, playerUid) =>
-              setCheckoutTarget({ type: 'diamond', diamond, playerUid })
+              openCheckout({ type: 'diamond', diamond, playerUid })
             }
           />
         )}
@@ -253,11 +352,11 @@ export default function App() {
             user={user}
             initialTab={route.tab}
             onUserUpdated={setUser}
-            onTrackOrder={(code) => setRoute({ page: 'track', initialCode: code })}
-            onOpenAdmin={() => setRoute({ page: 'admin' })}
+            onTrackOrder={(code) => navigate({ page: 'track', initialCode: code })}
+            onOpenAdmin={() => navigate({ page: 'admin' })}
             onSignedOut={() => {
               setUser(null);
-              setRoute({ page: 'home' });
+              navigate({ page: 'home' });
             }}
           />
         )}
@@ -274,21 +373,21 @@ export default function App() {
             settings={settings}
             onSettingsSaved={setSettings}
             onStorefrontChanged={loadStorefront}
-            onOpenAuth={() => setAuthModalOpen(true)}
+            onOpenAuth={openAuthModal}
           />
         )}
 
         {route.page === 'legal' && (
-          <LegalPage doc={route.doc} settings={settings} onBack={() => setRoute({ page: 'home' })} />
+          <LegalPage doc={route.doc} settings={settings} onBack={() => navigate({ page: 'home' })} />
         )}
       </div>
 
-      <Footer settings={settings} onNavigate={setRoute} />
+      <Footer settings={settings} onNavigate={navigate} />
       </div>
 
       {authModalOpen && (
         <AuthModal
-          onClose={() => setAuthModalOpen(false)}
+          onClose={closeAuthModal}
           onSuccess={() => {
             void syncMe();
           }}
@@ -300,10 +399,9 @@ export default function App() {
           target={checkoutTarget}
           settings={settings}
           user={user}
-          onClose={() => setCheckoutTarget(null)}
+          onClose={closeCheckout}
           onOrderCreated={(orderCode) => {
-            setCheckoutTarget(null);
-            setRoute({ page: 'track', initialCode: orderCode });
+            navigate({ page: 'track', initialCode: orderCode }, { replace: true });
           }}
         />
       )}

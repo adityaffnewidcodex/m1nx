@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Bell,
   Home,
@@ -42,6 +42,57 @@ interface NavbarProps {
 export function Navbar({ route, onNavigate, settings, user, passcodeAdmin, onOpenAuth }: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const mobileOpenRef = useRef(mobileOpen);
+  const notifOpenRef = useRef(notifOpen);
+  mobileOpenRef.current = mobileOpen;
+  notifOpenRef.current = notifOpen;
+
+  useEffect(() => {
+    const handlePopState = (event: PopStateEvent) => {
+      const st = (event.state || {}) as Record<string, unknown>;
+      const menu = st['m1nxMenu'];
+      if (mobileOpenRef.current && menu !== 'mobile') {
+        setMobileOpen(false);
+      }
+      if (notifOpenRef.current && menu !== 'notif') {
+        setNotifOpen(false);
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const toggleMobileMenu = () => {
+    if (mobileOpen) {
+      const st = (window.history.state || {}) as Record<string, unknown>;
+      setMobileOpen(false);
+      if (st['m1nxMenu'] === 'mobile') window.history.back();
+    } else {
+      setNotifOpen(false);
+      window.history.pushState(
+        { m1nxRoute: route, m1nxMenu: 'mobile' },
+        '',
+        window.location.hash || '#/'
+      );
+      setMobileOpen(true);
+    }
+  };
+
+  const toggleNotif = () => {
+    if (notifOpen) {
+      const st = (window.history.state || {}) as Record<string, unknown>;
+      setNotifOpen(false);
+      if (st['m1nxMenu'] === 'notif') window.history.back();
+    } else {
+      setMobileOpen(false);
+      window.history.pushState(
+        { m1nxRoute: route, m1nxMenu: 'notif' },
+        '',
+        window.location.hash || '#/'
+      );
+      setNotifOpen(true);
+    }
+  };
 
   const navItems: Array<{ label: string; icon: typeof Home; target: PageRoute; active: boolean }> = [
     { label: 'Home', icon: Home, target: { page: 'home' }, active: route.page === 'home' },
@@ -134,7 +185,7 @@ export function Navbar({ route, onNavigate, settings, user, passcodeAdmin, onOpe
             <div className="relative">
               <button
                 type="button"
-                onClick={() => setNotifOpen((v) => !v)}
+                onClick={toggleNotif}
                 aria-label="Store announcements"
                 className="relative p-2 rounded-lg bg-[#190932] hover:bg-[#240d47] border border-purple-500/35 text-zinc-100 transition-colors"
               >
@@ -154,7 +205,7 @@ export function Navbar({ route, onNavigate, settings, user, passcodeAdmin, onOpe
                       <span className="text-xs font-bold text-yellow-300 uppercase tracking-wider">Store Updates</span>
                       <button
                         type="button"
-                        onClick={() => setNotifOpen(false)}
+                        onClick={toggleNotif}
                         className="text-zinc-400 hover:text-white"
                         aria-label="Close announcements"
                       >
@@ -210,7 +261,7 @@ export function Navbar({ route, onNavigate, settings, user, passcodeAdmin, onOpe
 
             <button
               type="button"
-              onClick={() => setMobileOpen((v) => !v)}
+              onClick={toggleMobileMenu}
               aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={mobileOpen}
               className="lg:hidden p-2 rounded-lg bg-[#190932] border border-purple-500/40 text-zinc-100 hover:text-yellow-300"
