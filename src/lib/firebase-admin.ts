@@ -11,9 +11,9 @@ function resolveProjectId(): string | undefined {
     const configPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
     const raw = fs.readFileSync(configPath, 'utf8');
     const parsed = JSON.parse(raw) as { projectId?: string };
-    return parsed.projectId;
+    return parsed.projectId || 'polar-syntax-3h5g6';
   } catch {
-    return undefined;
+    return 'polar-syntax-3h5g6';
   }
 }
 

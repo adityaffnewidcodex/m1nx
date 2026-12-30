@@ -84,6 +84,14 @@ export function verifyPlainPasscodeTimingSafe(candidate: string, expected: strin
   return crypto.timingSafeEqual(a, b);
 }
 
+export function isDatabaseConfigured(): boolean {
+  return Boolean(
+    process.env['DATABASE_URL'] ||
+      process.env['POSTGRES_URL'] ||
+      process.env['SQL_HOST']
+  );
+}
+
 export async function getAdminPasscodeRecord(): Promise<{
   envConfigured: boolean;
   dbConfigured: boolean;
@@ -91,21 +99,33 @@ export async function getAdminPasscodeRecord(): Promise<{
   hash?: string;
 }> {
   const envPass = (process.env['ADMIN_PASSCODE'] || '').trim();
-  const rows = await db
-    .select({ value: siteSettings.value })
-    .from(siteSettings)
-    .where(eq(siteSettings.key, ADMIN_AUTH_SETTING_KEY))
-    .limit(1);
+  const envConfigured = envPass.length > 0;
+  if (!isDatabaseConfigured()) {
+    return { envConfigured, dbConfigured: false };
+  }
+  try {
+    const rows = await db
+      .select({ value: siteSettings.value })
+      .from(siteSettings)
+      .where(eq(siteSettings.key, ADMIN_AUTH_SETTING_KEY))
+      .limit(1);
 
-  const val = rows[0]?.value as { salt?: string; hash?: string } | undefined;
-  const dbConfigured = Boolean(val && typeof val.salt === 'string' && typeof val.hash === 'string');
+    const val = rows[0]?.value as { salt?: string; hash?: string } | undefined;
+    const dbConfigured = Boolean(val && typeof val.salt === 'string' && typeof val.hash === 'string');
 
-  return {
-    envConfigured: envPass.length > 0,
-    dbConfigured,
-    salt: dbConfigured ? val!.salt : undefined,
-    hash: dbConfigured ? val!.hash : undefined,
-  };
+    return {
+      envConfigured,
+      dbConfigured,
+      salt: dbConfigured ? val!.salt : undefined,
+      hash: dbConfigured ? val!.hash : undefined,
+    };
+  } catch (err) {
+    if (envConfigured) {
+      console.warn('Admin passcode DB lookup skipped (using ADMIN_PASSCODE env):', err);
+      return { envConfigured: true, dbConfigured: false };
+    }
+    throw err;
+  }
 }
 
 export async function saveAdminPasscodeHash(passcode: string): Promise<void> {

@@ -28,6 +28,7 @@ import {
   checkPasscodeRateLimit,
   clearPasscodeFailures,
   getAdminPasscodeRecord,
+  isDatabaseConfigured,
   issueAdminSessionToken,
   optionalAuth,
   recordPasscodeFailure,
@@ -207,16 +208,29 @@ app.get('/api/health', (_req, res) => {
   res.json({
     ok: true,
     runtime: isVercel ? 'vercel' : 'node',
-    dbConfigured: Boolean(
-      process.env['DATABASE_URL'] ||
-        process.env['POSTGRES_URL'] ||
-        process.env['SQL_HOST']
-    ),
+    dbConfigured: isDatabaseConfigured(),
   });
 });
 
-// Lazy DB seeding middleware for API requests
-app.use('/api', async (_req, _res, next) => {
+// Require DB configuration for database-backed API routes; allow env-backed passcode auth routes through
+const DB_OPTIONAL_API_PATHS = new Set([
+  '/admin/passcode/status',
+  '/admin/passcode/login',
+  '/admin/passcode/logout',
+]);
+
+app.use('/api', async (req, res, next) => {
+  if (!isDatabaseConfigured()) {
+    if (DB_OPTIONAL_API_PATHS.has(req.path)) {
+      next();
+      return;
+    }
+    res.status(503).json({
+      error:
+        'Database is not configured on this host. Add DATABASE_URL in Vercel → Settings → Environment Variables and redeploy.',
+    });
+    return;
+  }
   try {
     await ensureSeeded();
   } catch (err) {
@@ -1050,6 +1064,7 @@ app.get('/api/admin/passcode/status', async (_req, res) => {
     res.json({
       configured: record.envConfigured || record.dbConfigured,
       managedByEnv: record.envConfigured,
+      dbConfigured: isDatabaseConfigured(),
     });
   } catch (error) {
     console.error('Admin passcode status check failed:', error);
@@ -1095,6 +1110,13 @@ app.post('/api/admin/passcode/login', async (req, res) => {
 
     const record = await getAdminPasscodeRecord();
     if (!record.envConfigured && !record.dbConfigured) {
+      if (!isDatabaseConfigured()) {
+        res.status(503).json({
+          error:
+            'Add DATABASE_URL (and optionally ADMIN_PASSCODE) in Vercel → Settings → Environment Variables, then redeploy.',
+        });
+        return;
+      }
       res.status(400).json({ error: 'No admin passcode is configured yet. Complete first-run setup first.' });
       return;
     }

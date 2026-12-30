@@ -87,10 +87,24 @@ export default function App() {
       const [settingsRes, accRes, sensRes, revRes] = await Promise.all(
         responses.map(async (r) => {
           const text = await r.text();
-          if (!r.ok) {
-            throw new Error(`API ${r.status}`);
+          let parsed: Record<string, any> | null = null;
+          if (text) {
+            try {
+              parsed = JSON.parse(text) as Record<string, any>;
+            } catch {
+              parsed = null;
+            }
           }
-          return JSON.parse(text);
+          if (!r.ok) {
+            const snippet = text.replace(/\s+/g, ' ').trim().slice(0, 140);
+            throw new Error(
+              parsed?.error || `API HTTP ${r.status}${snippet ? `: ${snippet}` : ''}`
+            );
+          }
+          if (!parsed) {
+            throw new Error(`API HTTP ${r.status}: Expected JSON response from /api.`);
+          }
+          return parsed;
         })
       );
       if (settingsRes.settings) setSettings(settingsRes.settings);
@@ -99,8 +113,10 @@ export default function App() {
       if (Array.isArray(revRes.reviews)) setReviews(revRes.reviews);
     } catch (err) {
       console.error('Storefront load failed:', err);
+      const message = err instanceof Error ? err.message : '';
       setApiError(
-        'Store backend (/api) could not be reached on this host. Publish this app from AI Studio or run server.ts with your database so products and Admin Login work.'
+        message ||
+          'Store backend (/api) could not be reached on this host. Check your deployment logs and Environment Variables.'
       );
     } finally {
       setLoading(false);

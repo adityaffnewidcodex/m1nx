@@ -109,14 +109,31 @@ export function AdminDashboardPage({
   useEffect(() => {
     let active = true;
     fetch('/api/admin/passcode/status')
-      .then((r) => r.json())
+      .then(async (r) => {
+        const text = await r.text();
+        let data: Record<string, any> = {};
+        try {
+          data = text ? (JSON.parse(text) as Record<string, any>) : {};
+        } catch {
+          const snippet = text.replace(/\s+/g, ' ').trim().slice(0, 140);
+          throw new Error(`API HTTP ${r.status}${snippet ? `: ${snippet}` : ''}`);
+        }
+        if (!r.ok) {
+          throw new Error(data.error || `API HTTP ${r.status}`);
+        }
+        return data;
+      })
       .then((data) => {
         if (!active) return;
         setPasscodeConfigured(Boolean(data.configured));
         setManagedByEnv(Boolean(data.managedByEnv));
       })
-      .catch(() => {
-        if (active) setPasscodeConfigured(true);
+      .catch((err) => {
+        if (!active) return;
+        setPasscodeConfigured(true);
+        if (err instanceof Error && err.message) {
+          setAuthError(err.message);
+        }
       })
       .finally(() => {
         if (active) setStatusLoading(false);
@@ -180,8 +197,9 @@ export function AdminDashboardPage({
     try {
       return text ? (JSON.parse(text) as Record<string, any>) : {};
     } catch {
+      const snippet = text.replace(/\s+/g, ' ').trim().slice(0, 160);
       throw new Error(
-        'Backend server (/api) is not available on this host. Use the live AI Studio app or deploy the Express server (server.ts) with your database instead of a static frontend build.'
+        `API HTTP ${res.status}${snippet ? `: ${snippet}` : ' — Server returned a non-JSON response.'}`
       );
     }
   };
