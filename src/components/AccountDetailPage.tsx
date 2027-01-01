@@ -223,6 +223,18 @@ export function AccountDetailPage({
                 {account.bundlesCount}
               </p>
             </div>
+            <div className="p-3.5 rounded-lg bg-[#16161f] border border-cyan-500/20">
+              <p className="text-xs text-cyan-300/80">Prime Level</p>
+              <p className="font-mono-tabular text-lg font-semibold text-white mt-0.5">
+                {(account.primeLevel ?? 0) > 0 ? `Prime ${account.primeLevel}` : 'None'}
+              </p>
+            </div>
+            <div className="p-3.5 rounded-lg bg-[#16161f] border border-yellow-500/20">
+              <p className="text-xs text-yellow-300/80">Account Age</p>
+              <p className="font-mono-tabular text-lg font-semibold text-white mt-0.5">
+                {account.yearsOld ? account.yearsOld : '—'}
+              </p>
+            </div>
           </div>
 
           <div className="space-y-3 pt-2">

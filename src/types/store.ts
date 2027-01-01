@@ -55,6 +55,8 @@ export interface FFAccount {
   charactersCount: number;
   gunSkinsCount: number;
   bundlesCount: number;
+  primeLevel?: number;
+  yearsOld?: string;
   rareItems: string;
   loginMethod: string;
   status: 'Available' | 'Sold';

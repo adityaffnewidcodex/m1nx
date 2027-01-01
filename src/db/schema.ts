@@ -32,6 +32,8 @@ export const ffAccounts = pgTable('ff_accounts', {
   charactersCount: integer('characters_count').notNull().default(0),
   gunSkinsCount: integer('gun_skins_count').notNull().default(0),
   bundlesCount: integer('bundles_count').notNull().default(0),
+  primeLevel: integer('prime_level').notNull().default(0),
+  yearsOld: text('years_old').notNull().default(''),
   rareItems: text('rare_items').notNull().default(''),
   loginMethod: text('login_method').notNull().default('Google'),
   status: text('status').notNull().default('Available'), // 'Available' | 'Sold'
@@ -144,4 +146,14 @@ export const siteSettings = pgTable('site_settings', {
   key: text('key').notNull().unique(),
   value: jsonb('value').$type<Record<string, unknown>>().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const uploadedMedia = pgTable('uploaded_media', {
+  id: serial('id').primaryKey(),
+  filename: text('filename').notNull().unique(),
+  kind: text('kind').notNull().default('public'), // 'public' | 'proof'
+  contentType: text('content_type').notNull(),
+  dataBase64: text('data_base64').notNull(),
+  sizeBytes: integer('size_bytes').notNull().default(0),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
 });

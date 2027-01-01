@@ -98,7 +98,17 @@ const REQUIRED_TABLES = [
   'support_enquiries',
   'reviews',
   'site_settings',
+  'uploaded_media',
 ];
+
+async function ensureColumnMigrations(): Promise<void> {
+  await db.execute(sql`
+    ALTER TABLE "ff_accounts" ADD COLUMN IF NOT EXISTS "prime_level" integer DEFAULT 0 NOT NULL;
+  `);
+  await db.execute(sql`
+    ALTER TABLE "ff_accounts" ADD COLUMN IF NOT EXISTS "years_old" text DEFAULT '' NOT NULL;
+  `);
+}
 
 async function ensureSchema(): Promise<void> {
   try {
@@ -109,6 +119,7 @@ async function ensureSchema(): Promise<void> {
       (existing.rows as Array<{ table_name?: string }>).map((r) => String(r.table_name || ''))
     );
     if (REQUIRED_TABLES.every((t) => found.has(t))) {
+      await ensureColumnMigrations();
       return;
     }
   } catch {
@@ -142,6 +153,8 @@ async function ensureSchema(): Promise<void> {
       "characters_count" integer DEFAULT 0 NOT NULL,
       "gun_skins_count" integer DEFAULT 0 NOT NULL,
       "bundles_count" integer DEFAULT 0 NOT NULL,
+      "prime_level" integer DEFAULT 0 NOT NULL,
+      "years_old" text DEFAULT '' NOT NULL,
       "rare_items" text DEFAULT '' NOT NULL,
       "login_method" text DEFAULT 'Google' NOT NULL,
       "status" text DEFAULT 'Available' NOT NULL,
@@ -268,6 +281,20 @@ async function ensureSchema(): Promise<void> {
       "updated_at" timestamp DEFAULT now() NOT NULL
     );
   `);
+
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS "uploaded_media" (
+      "id" serial PRIMARY KEY NOT NULL,
+      "filename" text NOT NULL UNIQUE,
+      "kind" text DEFAULT 'public' NOT NULL,
+      "content_type" text NOT NULL,
+      "data_base64" text NOT NULL,
+      "size_bytes" integer DEFAULT 0 NOT NULL,
+      "created_at" timestamp DEFAULT now() NOT NULL
+    );
+  `);
+
+  await ensureColumnMigrations();
 }
 
 let seedPromise: Promise<void> | null = null;

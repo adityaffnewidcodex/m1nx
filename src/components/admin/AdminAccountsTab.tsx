@@ -19,6 +19,8 @@ const emptyForm = {
   charactersCount: '35',
   gunSkinsCount: '150',
   bundlesCount: '80',
+  primeLevel: '0',
+  yearsOld: '',
   rareItems: '',
   loginMethod: 'Google',
   status: 'Available' as 'Available' | 'Sold',
@@ -54,6 +56,8 @@ export function AdminAccountsTab({ accounts, onRefresh }: AdminAccountsTabProps)
       charactersCount: String(acc.charactersCount),
       gunSkinsCount: String(acc.gunSkinsCount),
       bundlesCount: String(acc.bundlesCount),
+      primeLevel: String(acc.primeLevel ?? 0),
+      yearsOld: acc.yearsOld || '',
       rareItems: acc.rareItems,
       loginMethod: acc.loginMethod,
       status: acc.status,
@@ -117,6 +121,8 @@ export function AdminAccountsTab({ accounts, onRefresh }: AdminAccountsTabProps)
         charactersCount: Number(form.charactersCount),
         gunSkinsCount: Number(form.gunSkinsCount),
         bundlesCount: Number(form.bundlesCount),
+        primeLevel: Math.max(0, Number(form.primeLevel) || 0),
+        yearsOld: form.yearsOld.trim(),
         rareItems: form.rareItems.trim(),
         loginMethod: form.loginMethod.trim(),
         status: form.status,
@@ -224,7 +230,7 @@ export function AdminAccountsTab({ accounts, onRefresh }: AdminAccountsTabProps)
             className="w-full px-3.5 py-2.5 rounded-lg bg-[#0b0b10] border border-white/10 text-sm text-white"
           />
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>
               <label className="block text-[11px] text-zinc-400 mb-1">Price (₹)</label>
               <input type="number" required value={form.priceInr} onChange={(e) => setForm({ ...form, priceInr: e.target.value })} className="w-full px-3 py-2 rounded-lg bg-[#0b0b10] border border-white/10 text-sm font-mono-tabular text-white" />
@@ -248,6 +254,14 @@ export function AdminAccountsTab({ accounts, onRefresh }: AdminAccountsTabProps)
             <div>
               <label className="block text-[11px] text-zinc-400 mb-1">Bundles</label>
               <input type="number" required value={form.bundlesCount} onChange={(e) => setForm({ ...form, bundlesCount: e.target.value })} className="w-full px-3 py-2 rounded-lg bg-[#0b0b10] border border-white/10 text-sm font-mono-tabular text-white" />
+            </div>
+            <div>
+              <label className="block text-[11px] text-zinc-400 mb-1">Prime Level</label>
+              <input type="number" min={0} max={20} placeholder="e.g. 8" value={form.primeLevel} onChange={(e) => setForm({ ...form, primeLevel: e.target.value })} className="w-full px-3 py-2 rounded-lg bg-[#0b0b10] border border-white/10 text-sm font-mono-tabular text-white" />
+            </div>
+            <div>
+              <label className="block text-[11px] text-zinc-400 mb-1">Years Old</label>
+              <input type="text" placeholder="e.g. 5 Years" value={form.yearsOld} onChange={(e) => setForm({ ...form, yearsOld: e.target.value })} className="w-full px-3 py-2 rounded-lg bg-[#0b0b10] border border-white/10 text-sm text-white" />
             </div>
           </div>
 
@@ -340,7 +354,16 @@ export function AdminAccountsTab({ accounts, onRefresh }: AdminAccountsTabProps)
             {accounts.map((acc) => (
               <tr key={acc.id}>
                 <td className="py-3 px-4 font-medium text-white max-w-xs truncate">{acc.title}</td>
-                <td className="py-3 px-4 font-mono-tabular text-zinc-300">Lv.{acc.accountLevel}</td>
+                <td className="py-3 px-4 font-mono-tabular text-zinc-300">
+                  <div>Lv.{acc.accountLevel}</div>
+                  {((acc.primeLevel ?? 0) > 0 || acc.yearsOld) && (
+                    <div className="text-[11px] text-cyan-300/90 font-sans">
+                      {(acc.primeLevel ?? 0) > 0 ? `Prime ${acc.primeLevel}` : ''}
+                      {(acc.primeLevel ?? 0) > 0 && acc.yearsOld ? ' · ' : ''}
+                      {acc.yearsOld || ''}
+                    </div>
+                  )}
+                </td>
                 <td className="py-3 px-4 font-mono-tabular text-white">{formatInr(acc.priceInr)}</td>
                 <td className="py-3 px-4">
                   <button

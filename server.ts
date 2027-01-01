@@ -16,6 +16,7 @@ import {
   sensitivityProducts,
   siteSettings,
   supportEnquiries,
+  uploadedMedia,
   users,
 } from './src/db/schema.ts';
 import {
@@ -90,8 +91,40 @@ function makeDiskStorage(targetDir: string) {
   });
 }
 
+function generateSafeMediaFilename(originalName: string): string {
+  const ext = path.extname(originalName || '').toLowerCase().slice(0, 10);
+  const safeExt = /^[.][a-z0-9]+$/.test(ext) ? ext : '.bin';
+  return `${crypto.randomUUID()}${safeExt}`;
+}
+
+async function saveUploadedMediaToDb(params: {
+  filename: string;
+  kind: 'public' | 'proof';
+  contentType: string;
+  buffer: Buffer;
+}): Promise<void> {
+  await ensureSeeded();
+  await db
+    .insert(uploadedMedia)
+    .values({
+      filename: params.filename,
+      kind: params.kind,
+      contentType: params.contentType || 'application/octet-stream',
+      dataBase64: params.buffer.toString('base64'),
+      sizeBytes: params.buffer.length,
+    })
+    .onConflictDoUpdate({
+      target: uploadedMedia.filename,
+      set: {
+        contentType: params.contentType || 'application/octet-stream',
+        dataBase64: params.buffer.toString('base64'),
+        sizeBytes: params.buffer.length,
+      },
+    });
+}
+
 const mediaUpload = multer({
-  storage: makeDiskStorage(PUBLIC_UPLOADS_DIR),
+  storage: multer.memoryStorage(),
   limits: { fileSize: 30 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     const ext = path.extname(file.originalname || '').toLowerCase();
@@ -107,7 +140,7 @@ const mediaUpload = multer({
 });
 
 const proofUpload = multer({
-  storage: makeDiskStorage(PAYMENT_PROOFS_DIR),
+  storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     const ext = path.extname(file.originalname || '').toLowerCase();
@@ -194,9 +227,39 @@ app.disable('x-powered-by');
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '2mb' }));
 
-// Public uploaded storefront media (images/videos)
-app.get('/api/media/:filename', (req: Request, res: Response) => {
-  const resolved = safeResolveInside(PUBLIC_UPLOADS_DIR, String(req.params['filename'] || ''));
+// Public uploaded storefront media (images/videos) — served from PostgreSQL for Vercel persistence
+app.get('/api/media/:filename', async (req: Request, res: Response) => {
+  const filename = path.basename(String(req.params['filename'] || ''));
+  if (!filename) {
+    res.status(404).json({ error: 'Media file not found.' });
+    return;
+  }
+
+  if (isDatabaseConfigured()) {
+    try {
+      await ensureSeeded();
+      const rows = await db
+        .select({
+          contentType: uploadedMedia.contentType,
+          dataBase64: uploadedMedia.dataBase64,
+        })
+        .from(uploadedMedia)
+        .where(and(eq(uploadedMedia.filename, filename), eq(uploadedMedia.kind, 'public')))
+        .limit(1);
+      if (rows.length > 0 && rows[0].dataBase64) {
+        const buffer = Buffer.from(rows[0].dataBase64, 'base64');
+        res.setHeader('Content-Type', rows[0].contentType || 'application/octet-stream');
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        res.setHeader('Content-Length', String(buffer.length));
+        res.send(buffer);
+        return;
+      }
+    } catch (err) {
+      console.error('DB media fetch warning:', err);
+    }
+  }
+
+  const resolved = safeResolveInside(PUBLIC_UPLOADS_DIR, filename);
   if (!resolved || !fs.existsSync(resolved)) {
     res.status(404).json({ error: 'Media file not found.' });
     return;
@@ -356,44 +419,68 @@ app.post('/api/reviews', requireAuth, async (req: AuthRequest, res: Response) =>
   }
 });
 
-// Media Upload Endpoints
+// Media Upload Endpoints (persisted in PostgreSQL so files survive Vercel cold starts)
 app.post('/api/uploads/media', optionalAuth, (req: Request, res: Response) => {
-  mediaUpload.single('file')(req, res, (err: unknown) => {
+  mediaUpload.single('file')(req, res, async (err: unknown) => {
     if (err) {
       const msg = err instanceof Error ? err.message : 'Upload failed.';
       res.status(400).json({ error: msg });
       return;
     }
-    if (!req.file) {
+    if (!req.file || !req.file.buffer) {
       res.status(400).json({ error: 'No file selected.' });
       return;
     }
-    res.status(201).json({
-      url: `/api/media/${req.file.filename}`,
-      filename: req.file.filename,
-      originalName: req.file.originalname,
-      size: req.file.size,
-      mimeType: req.file.mimetype,
-    });
+    try {
+      const filename = generateSafeMediaFilename(req.file.originalname);
+      await saveUploadedMediaToDb({
+        filename,
+        kind: 'public',
+        contentType: req.file.mimetype || 'application/octet-stream',
+        buffer: req.file.buffer,
+      });
+      res.status(201).json({
+        url: `/api/media/${filename}`,
+        filename,
+        originalName: req.file.originalname,
+        size: req.file.size,
+        mimeType: req.file.mimetype,
+      });
+    } catch (saveErr) {
+      console.error('Save uploaded media failed:', saveErr);
+      res.status(500).json({ error: 'Failed to save uploaded media to database.' });
+    }
   });
 });
 
 app.post('/api/uploads/proof', optionalAuth, (req: Request, res: Response) => {
-  proofUpload.single('file')(req, res, (err: unknown) => {
+  proofUpload.single('file')(req, res, async (err: unknown) => {
     if (err) {
       const msg = err instanceof Error ? err.message : 'Payment proof upload failed.';
       res.status(400).json({ error: msg });
       return;
     }
-    if (!req.file) {
+    if (!req.file || !req.file.buffer) {
       res.status(400).json({ error: 'Please select a payment screenshot image.' });
       return;
     }
-    res.status(201).json({
-      filename: req.file.filename,
-      originalName: req.file.originalname,
-      size: req.file.size,
-    });
+    try {
+      const filename = generateSafeMediaFilename(req.file.originalname);
+      await saveUploadedMediaToDb({
+        filename,
+        kind: 'proof',
+        contentType: req.file.mimetype || 'image/jpeg',
+        buffer: req.file.buffer,
+      });
+      res.status(201).json({
+        filename,
+        originalName: req.file.originalname,
+        size: req.file.size,
+      });
+    } catch (saveErr) {
+      console.error('Save payment proof failed:', saveErr);
+      res.status(500).json({ error: 'Failed to save payment proof screenshot.' });
+    }
   });
 });
 
@@ -781,9 +868,19 @@ app.post('/api/orders', optionalAuth, async (req: AuthRequest, res: Response) =>
 
     let safeProof: string | null = null;
     if (parsed.data.paymentProofFilename) {
-      const check = safeResolveInside(PAYMENT_PROOFS_DIR, parsed.data.paymentProofFilename);
-      if (check && fs.existsSync(check)) {
-        safeProof = path.basename(check);
+      const proofName = path.basename(parsed.data.paymentProofFilename);
+      const dbProof = await db
+        .select({ id: uploadedMedia.id })
+        .from(uploadedMedia)
+        .where(and(eq(uploadedMedia.filename, proofName), eq(uploadedMedia.kind, 'proof')))
+        .limit(1);
+      if (dbProof.length > 0) {
+        safeProof = proofName;
+      } else {
+        const check = safeResolveInside(PAYMENT_PROOFS_DIR, proofName);
+        if (check && fs.existsSync(check)) {
+          safeProof = path.basename(check);
+        }
       }
     }
 
@@ -936,7 +1033,25 @@ app.get('/api/orders/:id/proof', requireAuth, async (req: AuthRequest, res: Resp
       res.status(404).json({ error: 'Payment proof not found.' });
       return;
     }
-    const resolved = safeResolveInside(PAYMENT_PROOFS_DIR, row.paymentProofUrl);
+    const proofName = path.basename(row.paymentProofUrl);
+    const dbProof = await db
+      .select({
+        contentType: uploadedMedia.contentType,
+        dataBase64: uploadedMedia.dataBase64,
+      })
+      .from(uploadedMedia)
+      .where(and(eq(uploadedMedia.filename, proofName), eq(uploadedMedia.kind, 'proof')))
+      .limit(1);
+    if (dbProof.length > 0 && dbProof[0].dataBase64) {
+      const buffer = Buffer.from(dbProof[0].dataBase64, 'base64');
+      res.setHeader('Content-Type', dbProof[0].contentType || 'image/jpeg');
+      res.setHeader('Cache-Control', 'private, max-age=3600');
+      res.setHeader('Content-Length', String(buffer.length));
+      res.send(buffer);
+      return;
+    }
+
+    const resolved = safeResolveInside(PAYMENT_PROOFS_DIR, proofName);
     if (!resolved || !fs.existsSync(resolved)) {
       res.status(404).json({ error: 'Proof image unavailable.' });
       return;
@@ -1281,6 +1396,8 @@ const accountPayloadSchema = z.object({
   charactersCount: z.number().int().min(0).max(500),
   gunSkinsCount: z.number().int().min(0).max(5000),
   bundlesCount: z.number().int().min(0).max(5000),
+  primeLevel: z.number().int().min(0).max(20).default(0),
+  yearsOld: z.string().trim().max(40).default(''),
   rareItems: z.string().trim().max(1500).default(''),
   loginMethod: z.string().trim().min(2).max(50).default('Google'),
   status: z.enum(['Available', 'Sold']).default('Available'),
@@ -1313,6 +1430,8 @@ app.post('/api/admin/accounts', requireAdmin, async (req, res) => {
         charactersCount: parsed.data.charactersCount,
         gunSkinsCount: parsed.data.gunSkinsCount,
         bundlesCount: parsed.data.bundlesCount,
+        primeLevel: parsed.data.primeLevel,
+        yearsOld: parsed.data.yearsOld,
         rareItems: parsed.data.rareItems,
         loginMethod: parsed.data.loginMethod,
         status: parsed.data.status,
