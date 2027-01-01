@@ -63,10 +63,11 @@ export function CheckoutModal({ target, settings, user, onClose, onOrderCreated 
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   const [createdCode, setCreatedCode] = useState('');
+  const [failedQrUrl, setFailedQrUrl] = useState('');
 
-  const qrUrl =
-    settings.upiQrImageUrl ||
-    `/api/payments/upi-qr?amount=${encodeURIComponent(String(amountInr))}&note=${encodeURIComponent(title.slice(0, 28))}`;
+  const autoQrUrl = `/api/payments/upi-qr?amount=${encodeURIComponent(String(amountInr))}&note=${encodeURIComponent(title.slice(0, 28))}`;
+  const customQrUrl = settings.upiQrImageUrl?.trim() || '';
+  const qrUrl = customQrUrl && customQrUrl !== failedQrUrl ? customQrUrl : autoQrUrl;
 
   const handleCopyUpi = () => {
     navigator.clipboard?.writeText(settings.upiId).catch(() => {});
@@ -217,6 +218,11 @@ export function CheckoutModal({ target, settings, user, onClose, onOrderCreated 
                   src={qrUrl}
                   alt="UPI Payment QR Code"
                   referrerPolicy="no-referrer"
+                  onError={() => {
+                    if (qrUrl !== autoQrUrl) {
+                      setFailedQrUrl(qrUrl);
+                    }
+                  }}
                   className="w-36 h-36 object-contain"
                 />
               </div>

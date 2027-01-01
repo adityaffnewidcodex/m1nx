@@ -8,28 +8,20 @@ interface DiamondsPageProps {
 }
 
 export function DiamondsPage({ onBuyDiamond }: DiamondsPageProps) {
-  const [playerUid, setPlayerUid] = useState('');
-  const [uidError, setUidError] = useState('');
   const [filter, setFilter] = useState<'all' | 'topup' | 'membership'>('all');
 
   const visiblePacks = DIAMOND_PACKS.filter((p) => filter === 'all' || p.kind === filter);
 
   const handleSelectPack = (pack: DiamondPack) => {
-    const cleaned = playerUid.replace(/\D/g, '').trim();
-    if (cleaned.length > 0 && (cleaned.length < 5 || cleaned.length > 15)) {
-      setUidError('Enter a valid Free Fire Player UID (5–15 digits) or leave blank to enter at checkout.');
-      return;
-    }
-    setUidError('');
-    onBuyDiamond(pack, cleaned);
+    onBuyDiamond(pack, '');
   };
 
   return (
     <main className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 pt-6 pb-14 space-y-6">
       {/* Header Banner */}
       <section className="portal-panel-gold rise-in">
-        <div className="portal-panel-inner p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="space-y-2.5 max-w-2xl">
+        <div className="portal-panel-inner p-6 sm:p-8 flex flex-col gap-3">
+          <div className="space-y-2.5 max-w-3xl">
             <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-cyan-300">
               <Gem className="w-4 h-4 text-cyan-400" />
               <span>Free Fire Diamond Top-Up</span>
@@ -54,32 +46,6 @@ export function DiamondsPage({ onBuyDiamond }: DiamondsPageProps) {
                 <span>100% Safe Indian Server</span>
               </span>
             </div>
-          </div>
-
-          {/* Player UID quick entry */}
-          <div className="w-full lg:w-[340px] shrink-0 rounded-xl bg-[#120624]/90 border border-cyan-400/35 p-4 space-y-2.5">
-            <label htmlFor="ff-uid-input" className="block text-xs font-bold uppercase tracking-wider text-cyan-300">
-              Step 1 · Enter Free Fire UID
-            </label>
-            <input
-              id="ff-uid-input"
-              type="text"
-              inputMode="numeric"
-              placeholder="e.g. 1234567890"
-              value={playerUid}
-              onChange={(e) => {
-                setPlayerUid(e.target.value.replace(/\D/g, '').slice(0, 15));
-                if (uidError) setUidError('');
-              }}
-              className="w-full px-3.5 py-2.5 rounded-lg bg-[#090214] border border-purple-500/40 text-sm font-mono-tabular text-white placeholder:text-zinc-500 focus:outline-none focus:border-cyan-400"
-            />
-            {uidError ? (
-              <p className="text-[11px] text-red-300">{uidError}</p>
-            ) : (
-              <p className="text-[11px] text-zinc-400">
-                Open Free Fire → Profile → copy your numeric Player ID.
-              </p>
-            )}
           </div>
         </div>
       </section>
