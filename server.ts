@@ -1405,6 +1405,27 @@ const accountPayloadSchema = z.object({
   bestSeller: z.boolean().default(false),
 });
 
+// Explicit update schema without .default() so partial PATCH calls never wipe omitted fields
+const accountUpdateSchema = z.object({
+  title: z.string().trim().min(3).max(160).optional(),
+  description: z.string().trim().min(10).max(3000).optional(),
+  priceInr: z.number().int().min(1).max(2000000).optional(),
+  originalPriceInr: z.number().int().min(1).max(2000000).nullable().optional(),
+  images: z.array(z.string().trim().max(300)).max(10).optional(),
+  videoUrl: z.string().trim().max(300).nullable().optional(),
+  accountLevel: z.number().int().min(1).max(150).optional(),
+  charactersCount: z.number().int().min(0).max(500).optional(),
+  gunSkinsCount: z.number().int().min(0).max(5000).optional(),
+  bundlesCount: z.number().int().min(0).max(5000).optional(),
+  primeLevel: z.number().int().min(0).max(20).optional(),
+  yearsOld: z.string().trim().max(40).optional(),
+  rareItems: z.string().trim().max(1500).optional(),
+  loginMethod: z.string().trim().min(2).max(50).optional(),
+  status: z.enum(['Available', 'Sold']).optional(),
+  featured: z.boolean().optional(),
+  bestSeller: z.boolean().optional(),
+});
+
 app.post('/api/admin/accounts', requireAdmin, async (req, res) => {
   try {
     const parsed = accountPayloadSchema.safeParse(req.body);
@@ -1454,16 +1475,22 @@ app.patch('/api/admin/accounts/:id', requireAdmin, async (req, res) => {
       res.status(400).json({ error: 'Invalid account ID.' });
       return;
     }
-    const parsed = accountPayloadSchema.partial().safeParse(req.body);
+    const parsed = accountUpdateSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'Invalid account update fields.' });
       return;
     }
-    const updates: Record<string, unknown> = { ...parsed.data, updatedAt: new Date() };
-    if (Array.isArray(parsed.data.images)) {
+    const rawBody = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const updates: Record<string, unknown> = { updatedAt: new Date() };
+    for (const [key, value] of Object.entries(parsed.data)) {
+      if (Object.prototype.hasOwnProperty.call(rawBody, key) && value !== undefined) {
+        updates[key] = value;
+      }
+    }
+    if (Object.prototype.hasOwnProperty.call(rawBody, 'images') && Array.isArray(parsed.data.images)) {
       updates['images'] = parsed.data.images.filter((u) => isSafeExternalUrl(u));
     }
-    if (parsed.data.videoUrl !== undefined) {
+    if (Object.prototype.hasOwnProperty.call(rawBody, 'videoUrl') && parsed.data.videoUrl !== undefined) {
       updates['videoUrl'] = parsed.data.videoUrl && isSafeExternalUrl(parsed.data.videoUrl) ? parsed.data.videoUrl : null;
     }
     const updated = await db
@@ -1619,6 +1646,30 @@ const sensPayloadSchema = z.object({
   downloadContentType: z.string().trim().max(100).nullable().optional(),
 });
 
+// Explicit update schema without .default() so partial PATCH calls never reset imageUrl or flags
+const sensUpdateSchema = z.object({
+  name: z.string().trim().min(3).max(160).optional(),
+  category: z.string().trim().min(2).max(80).optional(),
+  imageUrl: z.string().trim().max(300).optional(),
+  description: z.string().trim().min(10).max(2000).optional(),
+  deviceCompatibility: z.string().trim().min(2).max(200).optional(),
+  dpiInfo: z.string().trim().max(100).optional(),
+  generalSens: z.number().int().min(0).max(200).optional(),
+  redDotSens: z.number().int().min(0).max(200).optional(),
+  scope2xSens: z.number().int().min(0).max(200).optional(),
+  scope4xSens: z.number().int().min(0).max(200).optional(),
+  sniperScopeSens: z.number().int().min(0).max(200).optional(),
+  freeLookSens: z.number().int().min(0).max(200).optional(),
+  priceInr: z.number().int().min(1).max(100000).optional(),
+  discountPercent: z.number().int().min(0).max(95).optional(),
+  status: z.enum(['Available', 'Out of Stock']).optional(),
+  featured: z.boolean().optional(),
+  bestSeller: z.boolean().optional(),
+  downloadFileUrl: z.string().trim().max(200).nullable().optional(),
+  downloadFileName: z.string().trim().max(150).nullable().optional(),
+  downloadContentType: z.string().trim().max(100).nullable().optional(),
+});
+
 app.get('/api/admin/sensitivity', requireAdmin, async (_req, res) => {
   try {
     const rows = await db.select().from(sensitivityProducts).orderBy(desc(sensitivityProducts.createdAt));
@@ -1661,17 +1712,23 @@ app.post('/api/admin/sensitivity', requireAdmin, async (req, res) => {
 app.patch('/api/admin/sensitivity/:id', requireAdmin, async (req, res) => {
   try {
     const id = Number(req.params['id']);
-    const parsed = sensPayloadSchema.partial().safeParse(req.body);
+    const parsed = sensUpdateSchema.safeParse(req.body);
     if (!parsed.success || !Number.isInteger(id) || id <= 0) {
       res.status(400).json({ error: 'Invalid sensitivity update payload.' });
       return;
     }
-    const updates: Record<string, unknown> = { ...parsed.data, updatedAt: new Date() };
-    if (parsed.data.imageUrl && !isSafeExternalUrl(parsed.data.imageUrl)) {
+    const rawBody = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const updates: Record<string, unknown> = { updatedAt: new Date() };
+    for (const [key, value] of Object.entries(parsed.data)) {
+      if (Object.prototype.hasOwnProperty.call(rawBody, key) && value !== undefined) {
+        updates[key] = value;
+      }
+    }
+    if (updates['imageUrl'] && !isSafeExternalUrl(String(updates['imageUrl']))) {
       delete updates['imageUrl'];
     }
-    if (parsed.data.downloadFileUrl) {
-      updates['downloadFileUrl'] = path.basename(parsed.data.downloadFileUrl);
+    if (typeof updates['downloadFileUrl'] === 'string' && updates['downloadFileUrl']) {
+      updates['downloadFileUrl'] = path.basename(updates['downloadFileUrl']);
     }
     const updated = await db
       .update(sensitivityProducts)
