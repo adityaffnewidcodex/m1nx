@@ -16,9 +16,6 @@ const emptyForm = {
   priceInr: '',
   originalPriceInr: '',
   accountLevel: '70',
-  charactersCount: '35',
-  gunSkinsCount: '150',
-  bundlesCount: '80',
   primeLevel: '0',
   yearsOld: '',
   rareItems: '',
@@ -53,9 +50,6 @@ export function AdminAccountsTab({ accounts, onRefresh }: AdminAccountsTabProps)
       priceInr: String(acc.priceInr),
       originalPriceInr: acc.originalPriceInr ? String(acc.originalPriceInr) : '',
       accountLevel: String(acc.accountLevel),
-      charactersCount: String(acc.charactersCount),
-      gunSkinsCount: String(acc.gunSkinsCount),
-      bundlesCount: String(acc.bundlesCount),
       primeLevel: String(acc.primeLevel ?? 0),
       yearsOld: acc.yearsOld || '',
       rareItems: acc.rareItems,
@@ -118,9 +112,6 @@ export function AdminAccountsTab({ accounts, onRefresh }: AdminAccountsTabProps)
         priceInr: Number(form.priceInr),
         originalPriceInr: form.originalPriceInr ? Number(form.originalPriceInr) : null,
         accountLevel: Number(form.accountLevel),
-        charactersCount: Number(form.charactersCount),
-        gunSkinsCount: Number(form.gunSkinsCount),
-        bundlesCount: Number(form.bundlesCount),
         primeLevel: Math.max(0, Number(form.primeLevel) || 0),
         yearsOld: form.yearsOld.trim(),
         rareItems: form.rareItems.trim(),
@@ -230,7 +221,7 @@ export function AdminAccountsTab({ accounts, onRefresh }: AdminAccountsTabProps)
             className="w-full px-3.5 py-2.5 rounded-lg bg-[#0b0b10] border border-white/10 text-sm text-white"
           />
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
             <div>
               <label className="block text-[11px] text-zinc-400 mb-1">Price (₹)</label>
               <input type="number" required value={form.priceInr} onChange={(e) => setForm({ ...form, priceInr: e.target.value })} className="w-full px-3 py-2 rounded-lg bg-[#0b0b10] border border-white/10 text-sm font-mono-tabular text-white" />
@@ -242,18 +233,6 @@ export function AdminAccountsTab({ accounts, onRefresh }: AdminAccountsTabProps)
             <div>
               <label className="block text-[11px] text-zinc-400 mb-1">Level</label>
               <input type="number" required value={form.accountLevel} onChange={(e) => setForm({ ...form, accountLevel: e.target.value })} className="w-full px-3 py-2 rounded-lg bg-[#0b0b10] border border-white/10 text-sm font-mono-tabular text-white" />
-            </div>
-            <div>
-              <label className="block text-[11px] text-zinc-400 mb-1">Characters</label>
-              <input type="number" required value={form.charactersCount} onChange={(e) => setForm({ ...form, charactersCount: e.target.value })} className="w-full px-3 py-2 rounded-lg bg-[#0b0b10] border border-white/10 text-sm font-mono-tabular text-white" />
-            </div>
-            <div>
-              <label className="block text-[11px] text-zinc-400 mb-1">Gun Skins</label>
-              <input type="number" required value={form.gunSkinsCount} onChange={(e) => setForm({ ...form, gunSkinsCount: e.target.value })} className="w-full px-3 py-2 rounded-lg bg-[#0b0b10] border border-white/10 text-sm font-mono-tabular text-white" />
-            </div>
-            <div>
-              <label className="block text-[11px] text-zinc-400 mb-1">Bundles</label>
-              <input type="number" required value={form.bundlesCount} onChange={(e) => setForm({ ...form, bundlesCount: e.target.value })} className="w-full px-3 py-2 rounded-lg bg-[#0b0b10] border border-white/10 text-sm font-mono-tabular text-white" />
             </div>
             <div>
               <label className="block text-[11px] text-zinc-400 mb-1">Prime Level</label>

@@ -67,7 +67,7 @@ export function AccountCard({
               <span className="truncate">{account.title}</span>
             </h3>
             <p className={`${compact ? 'text-[11px]' : 'text-xs'} text-zinc-300/90 tabular-nums truncate`}>
-              Lv.{account.accountLevel} | {account.gunSkinsCount}+ Skins
+              Lv.{account.accountLevel}
               {(account.primeLevel ?? 0) > 0 ? ` | Prime ${account.primeLevel}` : ''}
               {account.yearsOld ? ` | ${account.yearsOld}` : ''}
             </p>

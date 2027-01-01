@@ -198,29 +198,11 @@ export function AccountDetailPage({
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-4 text-sm">
+          <div className="grid grid-cols-3 gap-3 text-sm">
             <div className="p-3.5 rounded-lg bg-[#16161f] border border-white/5">
               <p className="text-xs text-zinc-400">Account Level</p>
               <p className="font-mono-tabular text-lg font-semibold text-white mt-0.5">
                 {account.accountLevel}
-              </p>
-            </div>
-            <div className="p-3.5 rounded-lg bg-[#16161f] border border-white/5">
-              <p className="text-xs text-zinc-400">Characters</p>
-              <p className="font-mono-tabular text-lg font-semibold text-white mt-0.5">
-                {account.charactersCount}
-              </p>
-            </div>
-            <div className="p-3.5 rounded-lg bg-[#16161f] border border-white/5">
-              <p className="text-xs text-zinc-400">Gun Skins</p>
-              <p className="font-mono-tabular text-lg font-semibold text-white mt-0.5">
-                {account.gunSkinsCount}
-              </p>
-            </div>
-            <div className="p-3.5 rounded-lg bg-[#16161f] border border-white/5">
-              <p className="text-xs text-zinc-400">Bundles</p>
-              <p className="font-mono-tabular text-lg font-semibold text-white mt-0.5">
-                {account.bundlesCount}
               </p>
             </div>
             <div className="p-3.5 rounded-lg bg-[#16161f] border border-cyan-500/20">
@@ -230,7 +212,7 @@ export function AccountDetailPage({
               </p>
             </div>
             <div className="p-3.5 rounded-lg bg-[#16161f] border border-yellow-500/20">
-              <p className="text-xs text-yellow-300/80">Account Age</p>
+              <p className="text-xs text-yellow-300/80">Years Old</p>
               <p className="font-mono-tabular text-lg font-semibold text-white mt-0.5">
                 {account.yearsOld ? account.yearsOld : '—'}
               </p>
